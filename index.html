@@ -57,6 +57,7 @@ nav button[aria-pressed="true"]{border-top-color:var(--accent);box-shadow:none;c
 details{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:10px}summary{cursor:pointer;padding:12px 14px;font-weight:700}
 details>div{padding:0 14px 12px}details p{padding:7px 0;border-top:1px solid var(--line);font-size:.92rem;overflow-wrap:anywhere}
 .aviso{color:var(--bad);font-size:.88rem;margin-bottom:8px}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--accent)}
 select{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px;color:inherit;font:inherit;flex:1;min-width:0}
 </style>
 <div id="app"></div>
@@ -219,7 +220,7 @@ function atributos(valores,pts,min,max,muda){
     muda?el('button',{'aria-label':'Aumentar '+a,disabled:pts<=0||valores[i]>=max,onclick:()=>muda(i,1)},'+'):null));
 }
 function menu(){
-  document.documentElement.dataset.mundo=novo.tema;
+  document.documentElement.dataset.mundo=novo.tema;musAtualiza();
   const pts=5-novo.atr.reduce((a,b)=>a+b,0),t=novo.tema,rol=app.querySelector('.menu')?.scrollTop||0;
   const pode=()=>sample&&novo.nome.trim()&&(novo.tema!=='livre'||novo.mundo.trim());
   const comecar=el('button',{class:'pri',disabled:!pode(),onclick:iniciar},'Começar campanha');
@@ -241,7 +242,7 @@ function menu(){
     el('h2',{},'Personagem'),campo('nome','Nome'),el('div',{style:'margin-top:8px'},campo('conceito','Quem é? Ex.: motorista endividado')),
     el('h2',{},`Atributos (${pts} para distribuir)`),
     ...atributos(novo.atr,pts,0,3,(i,d)=>{novo.atr[i]+=d;menu()}),
-    el('div',{class:'linha',style:'margin-top:20px'},comecar,botaoEco(),botaoCurta()),
+    el('div',{class:'linha',style:'margin-top:20px'},comecar,botaoEco(),botaoCurta(),botaoMusica()),
     el('h2',{},'Backup'),
     el('div',{class:'linha'},el('button',{onclick:()=>entrada.click()},'Importar backup'),entrada),
     el('details',{style:'margin-top:10px'},el('summary',{},'Colar backup'),el('div',{},colar,el('button',{style:'margin-top:8px',onclick:()=>{importar(colar.value);menu()}},'Importar texto colado'))));
@@ -527,6 +528,70 @@ function diario(){
     pasta('Anotações',de('Anotações').map(d=>el('p',{},d.texto+' ',el('button',{'aria-label':'Apagar anotação',onclick:()=>{g.diario.splice(g.diario.indexOf(d),1);salvar();desenha()}},'Apagar'))),
       el('div',{class:'linha',style:'margin-top:8px'},el('input',{id:'nota',maxLength:220,placeholder:'Escreva um lembrete','aria-label':'Nova anotação',value:nota,oninput:e=>nota=e.target.value,onkeydown:e=>{if(e.key==='Enter')guardar()}}),el('button',{onclick:guardar},'Guardar')))];
 }
+/* música: gerada pelo código (nada para baixar, nada de IA). O heat mais alto das facções deixa o som mais tenso. */
+const MUS={ctx:null,m:null,nos:[],mundo:null,on:false,vol:.5,t:0,tmr:null,cont:0};
+try{MUS.on=localStorage.getItem('mesa-mus')==='1';const v=parseFloat(localStorage.getItem('mesa-vol'));if(v>=0&&v<=1)MUS.vol=v}catch{}
+const PER={
+  mafia:{r:110,e:[0,3,5,7,10,12,15],d:'triangle',n:'triangle',p:.22,f:700},
+  cyber:{r:55,e:[0,3,5,7,10,12],d:'sawtooth',n:'square',p:.45,f:500,arp:1},
+  fantasia:{r:146.83,e:[0,2,3,7,9,12,14],d:'sine',n:'sine',p:.18,f:1800},
+  sobrev:{r:49,e:[0,1,6,7,13],d:'sawtooth',n:'sine',p:.08,f:300,vento:1},
+  livre:{r:130.81,e:[0,2,4,6,7,9,11],d:'sine',n:'triangle',p:.2,f:1200}
+};
+function musIniciar(){
+  if(!MUS.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return false;MUS.ctx=new C();MUS.m=MUS.ctx.createGain();MUS.m.gain.value=MUS.vol*.5;MUS.m.connect(MUS.ctx.destination)}
+  MUS.ctx.resume();return true;
+}
+function musParar(soNos){
+  for(const o of MUS.nos){try{o.stop()}catch{}}
+  MUS.nos=[];MUS.mundo=null;
+  if(!soNos){clearInterval(MUS.tmr);MUS.tmr=null;try{MUS.ctx&&MUS.ctx.suspend()}catch{}}
+}
+function musMontar(id){
+  const c=MUS.ctx,P=PER[id]||PER.livre;musParar(true);
+  const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=P.f;f.connect(MUS.m);
+  const lfo=c.createOscillator(),lg=c.createGain();lfo.frequency.value=.07;lg.gain.value=P.f*.3;lfo.connect(lg);lg.connect(f.frequency);lfo.start();
+  const nos=[lfo];
+  for(const[k,det,gn]of[[1,0,.10],[1.5,4,.06],[.5,-3,.10]]){const o=c.createOscillator(),gg=c.createGain();o.type=P.d;o.frequency.value=P.r*k;o.detune.value=det;gg.gain.value=gn;o.connect(gg);gg.connect(f);o.start();nos.push(o)}
+  const d=c.createOscillator(),dg=c.createGain();d.type='sawtooth';d.frequency.value=P.r*1.414;dg.gain.value=0;d.connect(dg);dg.connect(f);d.start();nos.push(d);
+  if(P.vento){const b=c.createBuffer(1,c.sampleRate*2,c.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
+    const sr=c.createBufferSource();sr.buffer=b;sr.loop=true;const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=400;const vg=c.createGain();vg.gain.value=.05;sr.connect(bp);bp.connect(vg);vg.connect(MUS.m);sr.start();nos.push(sr)}
+  MUS.dis=dg;MUS.f=f;MUS.nos=nos;MUS.mundo=id;
+}
+function musNota(fr,tipo,dur,vol){
+  const c=MUS.ctx,n=c.currentTime,o=c.createOscillator(),gg=c.createGain();
+  o.type=tipo;o.frequency.value=fr;gg.gain.setValueAtTime(0,n);gg.gain.linearRampToValueAtTime(vol,n+.03);gg.gain.exponentialRampToValueAtTime(.001,n+dur);
+  o.connect(gg);gg.connect(MUS.f);o.start(n);o.stop(n+dur+.05);
+}
+function musBatida(){
+  const c=MUS.ctx,n=c.currentTime;
+  for(const[dt,gn]of[[0,.5],[.18,.35]]){const o=c.createOscillator(),gg=c.createGain();o.frequency.setValueAtTime(70,n+dt);o.frequency.exponentialRampToValueAtTime(35,n+dt+.15);
+    gg.gain.setValueAtTime(gn,n+dt);gg.gain.exponentialRampToValueAtTime(.001,n+dt+.2);o.connect(gg);gg.connect(MUS.m);o.start(n+dt);o.stop(n+dt+.25)}
+}
+function musTique(){
+  if(!MUS.ctx||!MUS.mundo)return;
+  const P=PER[MUS.mundo]||PER.livre,t=MUS.t;MUS.cont++;
+  if(Math.random()<P.p*(1-t*.5)){const st=P.e[Math.floor(Math.random()*P.e.length)];musNota(P.r*2*Math.pow(2,st/12),P.n,P.arp?.25:2.2,.07)}
+  if(t>=.6&&MUS.cont%Math.max(2,6-Math.round(t*5))===0)musBatida();
+}
+function musAtualiza(){
+  MUS.t=(g?Math.max(0,...g.faccoes.map(f=>f.heat)):0)/5;
+  if(!MUS.on||!MUS.ctx)return;
+  const id=g?g.temaId:novo.tema;
+  if(MUS.mundo!==id)musMontar(id);
+  const c=MUS.ctx,P=PER[id]||PER.livre;
+  MUS.dis.gain.setTargetAtTime(MUS.t*.07,c.currentTime,2);
+  MUS.f.frequency.setTargetAtTime(P.f*(1-MUS.t*.45),c.currentTime,2);
+}
+function musLigar(v){
+  MUS.on=v;try{localStorage.setItem('mesa-mus',v?'1':'0')}catch{}
+  if(v){if(musIniciar()){clearInterval(MUS.tmr);MUS.tmr=setInterval(musTique,500);musAtualiza()}}
+  else musParar();
+}
+document.addEventListener('pointerdown',()=>{if(MUS.on&&!MUS.tmr)musLigar(true)},{once:true});
+document.addEventListener('visibilitychange',()=>{if(!MUS.ctx)return;try{document.hidden?MUS.ctx.suspend():MUS.on&&MUS.ctx.resume()}catch{}});
+const botaoMusica=()=>el('button',{'aria-pressed':String(MUS.on),onclick:()=>{musLigar(!MUS.on);g?desenha():menu()}},'Música: '+(MUS.on?'ligada':'desligada'));
+const botaoVolume=()=>el('input',{type:'range',min:'0',max:'100',value:String(Math.round(MUS.vol*100)),'aria-label':'Volume da música',style:'margin-top:8px',oninput:e=>{MUS.vol=e.target.value/100;if(MUS.m)MUS.m.gain.value=MUS.vol*.5;try{localStorage.setItem('mesa-vol',String(MUS.vol))}catch{}}});
 function sistemasCheio(){
   if(g.faccoes.length||g.props.length||g.equipe.length)return true;
   const u=chave(([...g.hist].reverse().find(h=>h.r==='j')||{}).t||'');
@@ -568,14 +633,14 @@ function ficha(){
     el('h2',{},g.pontos?`Atributos (${g.pontos} ponto para distribuir)`:'Atributos'),
     ...atributos(g.atr,g.pontos,null,5,g.pontos?(i,d)=>{g.atr[i]+=d;g.pontos-=d;salvar();desenha()}:null),
     el('h2',{},'Inventário'),g.inv.length?el('div',{class:'linha'},...g.inv.map(i=>el('span',{class:'tag'},i))):el('p',{class:'dim'},'Vazio.'),
-    ...extrasFicha(),el('h2',{},'Ajustes'),el('div',{class:'linha'},botaoEco(),botaoCurta()),
+    ...extrasFicha(),el('h2',{},'Ajustes'),el('div',{class:'linha'},botaoEco(),botaoCurta(),botaoMusica()),botaoVolume(),
     el('h2',{},'Backup'),el('p',{class:'dim',style:'margin-bottom:8px'},'Guarda a campanha inteira, inclusive o histórico antigo.'),
     el('button',{onclick:()=>exportar(g)},'Exportar campanha'),info?el('p',{class:'aviso',style:'color:var(--accent);margin-top:8px'},info):null];
 }
 
 function desenha(descer){
   if(!g){menu();return}
-  document.documentElement.dataset.mundo=g.temaId;
+  document.documentElement.dataset.mundo=g.temaId;musAtualiza();
   const velho=app.querySelector('.rola'),pos=velho?.dataset.aba===aba?velho.scrollTop:0;
   const barra=(rot,v,max,cls)=>el('div',{},rot,el('div',{class:'barra '+cls},el('i',{style:`width:${Math.max(0,Math.min(100,v/max*100))}%`})));
   const abrir=a=>{aba=a;desenha(a==='mesa')};
