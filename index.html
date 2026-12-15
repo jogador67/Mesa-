@@ -316,6 +316,7 @@ COMO MESTRAR:
 - Não decida falas, pensamentos ou ações do personagem. Ele só declara o que tenta; resultado, item ou poder inventado não vale.
 - Teste só quando houver risco: pare ANTES do resultado. O app rola os dados; nunca invente rolagem e respeite o resultado. cd 8 fácil, 12 médio, 15 difícil, 18 muito difícil.
 - Tenha sempre uma missão ativa; conclua só se o objetivo foi cumprido em cena.
+- Em todo teste, avalie o contexto (ferramentas do inventário, local, equipe, ferimentos, pressa, preparo, ajuda) e liste até 3 fatores em "mods", cada um de -3 a +3 e com nome curto. Só inclua o que realmente se aplica. A cd mede a dificuldade da tarefa; "mods" mede a situação do personagem. Não conte a mesma coisa nos dois.
 - Segunda pessoa, direto, sem markdown, ${curta?'no máximo 2 parágrafos curtos':'no máximo 3 parágrafos curtos'}.
 
 FORMATO OBRIGATÓRIO: a narração, depois uma linha só com @@@ e um JSON válido apenas com o que MUDOU neste turno:
@@ -326,7 +327,7 @@ FORMATO OBRIGATÓRIO: a narração, depois uma linha só com @@@ e um JSON váli
 "diario":[{"pasta":"Acontecimentos|Pistas","texto":"fato curto e importante"}],
 "resumo":"resumo geral atualizado, máx. 800 caracteres",${cheio?`
 "faccoes":[{"nome":"","heat_delta":-3 a 3,"nota":"o que sabe/quer"}],"props":[{"nome":"","tipo":"esconderijo|negócio|depósito","local":"","seg":0-3,"desc":"curta"}],"equipe":[{"nome":"","vida_max":8,"vida_delta":0,"equip":["item"],"ordem":"","local":"","sair":false}],`:''}
-"teste":null ou {"atributo":"Força|Agilidade|Mente|Lábia","cd":12,"motivo":"curto"}}
+"teste":null ou {"atributo":"Força|Agilidade|Mente|Lábia","cd":12,"mods":[{"n":"escuro","v":-1}],"motivo":"curto"}}
 Omita o que não mudou; "teste" é obrigatório. Na primeira cena crie 3 a 5 lugares ligados (x e y espalhados) e uma missão. Vida 0: narre a morte.${cheio?`
 HEAT: crie facções (polícia, gangues, corporações, guarda, igreja etc., conforme o mundo) só quando a história pedir. Ação com testemunhas, provas ou ligação com a vítima sobe o heat de quem se importaria (+1 a +3); ação limpa não sobe. Heat 3 ou mais: a facção age fora de cena (investiga, paga recompensa, embosca). Só use heat_delta quando mudar.
 PROPRIEDADES: registre só o que o jogador obtém em cena. Em local seguro ele descansa e guarda itens.
@@ -407,7 +408,9 @@ function aplicar(c,e){
   for(const d of lista(e.diario).slice(0,6)){const t=txt(d.texto,220);if(t&&!c.diario.some(o=>chave(o.texto)===chave(t)))c.diario.push({pasta:d.pasta==='Pistas'?'Pistas':'Acontecimentos',texto:t,local:c.local})}
   if(typeof e.resumo==='string'&&e.resumo.trim())c.resumo=e.resumo.slice(0,1500);
   const t=e.teste;
-  c.teste=t&&ATR.includes(t.atributo)&&Number.isFinite(Number(t.cd))&&c.vida>0?{atributo:t.atributo,cd:lim(t.cd,5,25),motivo:txt(t.motivo,120)}:null;
+  const mods=lista(t?.mods).slice(0,3).map(x=>({n:txt(x.n,30),v:lim(x.v,-3,3)})).filter(x=>x.n&&x.v);
+  const sit=lim(mods.reduce((a,x)=>a+x.v,0),-4,4);
+  c.teste=t&&ATR.includes(t.atributo)&&Number.isFinite(Number(t.cd))&&c.vida>0?{atributo:t.atributo,cd:lim(t.cd,5,25),mods,sit,motivo:txt(t.motivo,120)}:null;
   return avisos;
 }
 function separar(text){
@@ -450,7 +453,7 @@ async function narrar(){
 function rolar(){
   const t=g.teste;if(!t||ocupado)return;
   const b=new Uint32Array(1);do crypto.getRandomValues(b);while(b[0]>=4294967280);
-  const n=b[0]%20+1,mod=g.atr[ATR.indexOf(t.atributo)],total=n+mod;
+  const n=b[0]%20+1,mod=g.atr[ATR.indexOf(t.atributo)]+(t.sit||0),total=n+mod;
   g.hist.push({r:'d',d:{...t,n,mod,total,ok:n===20||(n!==1&&total>=t.cd)}});
   g.teste=null;salvar();narrar();
 }
@@ -458,7 +461,7 @@ function enviar(){const v=rascunho.trim();if(!v||ocupado)return;g.hist.push({r:'
 const ultimaFala=()=>[...g.hist].reverse().find(h=>h.r!=='s');
 
 function bolha(h){
-  if(h.r==='d'){const d=h.d;return el('div',{class:'msg d'},el('div',{class:'dado'},String(d.n)),el('div',{},`${d.atributo}: ${d.n} + ${d.mod} = ${d.total} contra ${d.cd}. `,el('span',{class:d.ok?'ok':'ko'},d.ok?'Sucesso':'Falha'),el('div',{class:'dim'},d.motivo)))}
+  if(h.r==='d'){const d=h.d;return el('div',{class:'msg d'},el('div',{class:'dado'},String(d.n)),el('div',{},`${d.atributo}: ${d.n} + ${d.mod} = ${d.total} contra ${d.cd}. `,el('span',{class:d.ok?'ok':'ko'},d.ok?'Sucesso':'Falha'),el('div',{class:'dim'},d.motivo+((d.mods||[]).length?' · '+d.mods.map(x=>`${x.n} ${x.v>0?'+':''}${x.v}`).join(', '):''))))}
   return el('div',{class:'msg '+(h.r==='s'?'sis':h.r)},h.t);
 }
 function reviver(){
@@ -477,7 +480,8 @@ function acao(){
   if(!ult||ult.r!=='m')return el('div',{class:'linha'},el('button',{class:'pri',onclick:narrar},'Chamar o mestre'),
     ult?.r==='j'?el('button',{onclick:()=>{rascunho=g.hist.pop().t;erro='';salvar();desenha(true)}},'Editar ação'):null);
   if(g.vida<=0)return el('div',{class:'linha'},el('button',{class:'pri',onclick:reviver},'Desfazer a morte'),el('button',{onclick:()=>{g=null;desenha()}},'Aceitar o fim'));
-  if(g.teste)return el('button',{class:'pri grande',onclick:rolar},`Rolar d20 · ${g.teste.atributo} +${g.atr[ATR.indexOf(g.teste.atributo)]} contra ${g.teste.cd}`);
+  if(g.teste){const b=g.atr[ATR.indexOf(g.teste.atributo)]+(g.teste.sit||0),w=(g.teste.mods||[]).map(x=>`${x.n} ${x.v>0?'+':''}${x.v}`).join(', ');
+    return el('button',{class:'pri grande',onclick:rolar},`Rolar d20 · ${g.teste.atributo} ${b>=0?'+':''}${b}${w?' ('+w+')':''} contra ${g.teste.cd}`)}
   return el('div',{class:'linha'},
     el('textarea',{id:'acao',rows:2,maxLength:2000,value:rascunho,placeholder:'O que você faz?','aria-label':'O que você faz?',oninput:e=>rascunho=e.target.value,onkeydown:e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))enviar()}}),
     el('button',{class:'pri',onclick:enviar},'Enviar'));
