@@ -447,12 +447,17 @@ function separar(text){
 }
 const textoDado=d=>`[ROLAGEM DO APP] Teste de ${d.atributo} (${d.motivo}): d20=${d.n} + ${d.mod} = ${d.total} contra ${d.cd}. Resultado: ${d.ok?'SUCESSO':'FALHA'}${d.n===20?' CRÍTICO':d.n===1?' CRÍTICA':''}. Narre a consequência.${d.luta?' '+d.luta:''}`;
 
+/* FORA DA HISTÓRIA: o jogador escreve "(Off: ...)" e fala com o mestre para corrigir um erro. Não passa tempo, não vale como ação, e o app só devolve vida até o dano recente. */
+const ehOff=t=>/^\W*(off|ooc|fora do jogo|fora da historia)\b/.test(chave(t||''));
+const ultimosDanos=c=>c.hist.filter(h=>h.r==='s').slice(-2).reduce((a,h)=>a+(h.t.match(/Vida -(\d+)/g)||[]).reduce((b,m)=>b+Number(m.slice(6)),0),0);
+function corrigeOff(c,e){const dr=ultimosDanos(c);e.vida_delta=Math.max(0,Math.min(Number(e.vida_delta)||0,dr));e.horas=0;e.descansou=false;delete e.combate}
+const INSTR_OFF='[FORA DA HISTÓRIA: o jogador está falando com você, o mestre, e não com o personagem. Releia as cenas, o inventário e a ficha e verifique o que ele diz. Se ele tiver razão (você errou, interpretou mal ou foi injusto), assuma o erro numa frase curta, fora da história, e refaça a cena de modo coerente, sem repetir o que já foi aceito. Desfaça o que foi indevido pela ficha: vida devolvida com vida_delta positivo (no máximo o que foi descontado indevidamente), itens corrigidos com ganhou ou perdeu, local e NPCs corrigidos. Se ele não tiver razão, explique em uma frase o motivo e continue a cena. Não passe o tempo e não invente novas consequências.]\n';
 const encurtar=t=>t.length>400?t.slice(0,160)+' […] '+t.slice(-220):t;
 async function narrar(){
   const c=g;
   if(!sample||ocupado)return;
-  const fala=ultimaFala();
-  if(fala&&fala.r==='j'&&!fala.tp){fala.tp=1;for(const x of passaTempo(c,30))c.hist.push({r:'s',t:x});const f=mudaClima(c);if(f)c.hist.push({r:'s',t:f});porTexto(c,fala);eventoMundo(c,.08)}
+  const fala=ultimaFala(),off=!!(fala&&fala.r==='j'&&ehOff(fala.t));
+  if(fala&&fala.r==='j'&&!fala.tp&&!off){fala.tp=1;for(const x of passaTempo(c,30))c.hist.push({r:'s',t:x});const f=mudaClima(c);if(f)c.hist.push({r:'s',t:f});porTexto(c,fala);eventoMundo(c,.08)}
   ocupado=true;erro='';parcial='';ctl=new AbortController();aba='mesa';desenha(true);
   const janela=c.hist.filter(h=>h.r!=='s').slice(eco?-8:-16),inteiras=janela.filter(h=>h.r==='m').slice(-2);
   const turnos=janela.map(h=>h.r==='m'?{role:'assistant',content:inteiras.includes(h)?h.t:encurtar(h.t)}:{role:'user',content:h.r==='d'?textoDado(h.d):h.t});
@@ -460,6 +465,7 @@ async function narrar(){
   const msgs=[{role:'user',content:[{type:'text',text:fixo,cache_control:{type:'ephemeral'}},{type:'text',text:vari}]},...(turnos.length?turnos:[{role:'user',content:'Comece a campanha com uma cena de abertura que já traga um problema.'}])];
   if(msgs[msgs.length-1].role!=='user')msgs.push({role:'user',content:'Continue.'});
   if(c.fatos.length){const u=msgs[msgs.length-1];u.content='[FATOS DO APP, já resolvidos pelo código; narre exatamente]\n'+c.fatos.join('\n')+'\n\n'+u.content}
+  if(off){const u=msgs[msgs.length-1];u.content=INSTR_OFF+u.content}
   try{
     const{text,uso}=await sample(msgs,{cache:false,modelTier:eco?'quick':'default',signal:ctl.signal,onText:({text})=>{
       parcial=text.split(/@@|```|\{\s*"/)[0].trim();
@@ -470,6 +476,7 @@ async function narrar(){
     const{narr,e}=separar(text);
     if(!narr)throw{code:'empty_completion'};
     const v0=c.vida;c.hist.push({r:'m',t:narr});c.teste=null;c.fatos=[];
+    if(off&&e)corrigeOff(c,e);
     if(e){const av=aplicar(c,e);if(av.length)c.hist.push({r:'s',t:av.join('  ·  ')})}
     else erro='A ficha não atualizou neste turno.';esfriar(c);reacaoHeat(c);climaDaNarracao(c,narr);if(g===c)somCena(narr,v0-c.vida);
     if(saves.some(s=>s.id===c.id))salvar(c);
