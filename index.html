@@ -794,11 +794,11 @@ function acoesApp(){
 const MUS={ctx:null,m:null,nos:[],mundo:null,on:false,vol:.5,t:0,tmr:null,cont:0};
 try{MUS.on=localStorage.getItem('mesa-mus')==='1';const v=parseFloat(localStorage.getItem('mesa-vol'));if(v>=0&&v<=1)MUS.vol=v}catch{}
 const PER={
-  mafia:{r:110,e:[0,3,5,7,10,12,15],d:'triangle',n:'triangle',p:.22,f:700},
-  cyber:{r:55,e:[0,3,5,7,10,12],d:'sawtooth',n:'square',p:.45,f:500,arp:1},
-  fantasia:{r:146.83,e:[0,2,3,7,9,12,14],d:'sine',n:'sine',p:.18,f:1800},
-  sobrev:{r:49,e:[0,1,6,7,13],d:'sawtooth',n:'sine',p:.08,f:300,vento:1},
-  livre:{r:130.81,e:[0,2,4,6,7,9,11],d:'sine',n:'triangle',p:.2,f:1200}
+  mafia:{r:110,e:[0,3,5,7,10,12,15],d:'triangle',n:'triangle',p:0,f:700},
+  cyber:{r:55,e:[0,3,5,7,10,12],d:'sawtooth',n:'square',p:0,f:500,arp:1},
+  fantasia:{r:146.83,e:[0,2,3,7,9,12,14],d:'sine',n:'sine',p:0,f:1800},
+  sobrev:{r:49,e:[0,1,6,7,13],d:'sawtooth',n:'sine',p:0,f:300,vento:1},
+  livre:{r:130.81,e:[0,2,4,6,7,9,11],d:'sine',n:'triangle',p:0,f:1200}
 };
 function musIniciar(){
   if(!MUS.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return false;MUS.ctx=new C();MUS.m=MUS.ctx.createGain();MUS.m.gain.value=MUS.vol*.5;MUS.m.connect(MUS.ctx.destination);MUS.a=MUS.ctx.createGain();MUS.a.gain.value=3;const cp=MUS.ctx.createDynamicsCompressor();MUS.a.connect(cp);cp.connect(MUS.m)}
@@ -991,10 +991,10 @@ function ambTique(){
   const cem=/cemiterio/.test(A.nome),corpos=/\b(corpos?|cadaveres?|mortos?|batalha|massacre|carnificina|vala|forca|esqueletos?)\b/.test(A.nome+' '+A.desc);
   if(!A.noite&&!ch&&(cem||(corpos&&!A.dentro&&['ruinas','lugar'].includes(A.tipo)))&&r()<.015)somUm('corvo',{v:.3});
   if(!A.noite&&fora&&!ch&&A.mundo!=='cyber'){
-    if(A.mundo==='sobrev'&&r()<.025)SFX.corvo();
+    
   }
   if(fora&&A.tipo==='cidade'&&A.mundo==='mafia'&&r()<.012)SFX.buzina();
-  if(A.mundo==='cyber'&&fora&&r()<.02)SFX.bip();
+  
   if(A.dentro&&['taverna','casa'].includes(A.tipo)&&A.mundo!=='cyber'&&A.mundo!=='mafia'&&r()<.4)SFX.crepitar();
   if(A.tipo==='taverna'){if(r()<.04)SFX.tilintar();if(r()<.02)SFX.caneca()}
 }
