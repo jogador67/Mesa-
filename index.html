@@ -98,7 +98,7 @@ const nivel=c=>1+Math.floor(c.xp/100), vidaMax=c=>10+2*(nivel(c)-1);
 const mundoDe=c=>c.temaId||TEMAS.find(t=>t.nome===c.temaNome)?.id||'mafia';
 
 function migrar(c){
-  c.temaId=mundoDe(c);c.xp??=0;c.pontos??=0;c.inv??=[];c.lugares??=[];c.local??='';c.missoes??=[];c.diario??=[];c.resumo??='';c.hist??=[];c.arqN??=0;c.faccoes??=[];c.props??=[];c.equipe??=[];c.passos??=0;c.fome??=0;c.cansaco??=0;c.ferida??=0;c.arma??='';c.fatos??=[];c.inan??=0;c.luta??=null;c.ultReacao??=-9;c.tempo??=INICIO[c.temaId]??720;c.clima??=sorteioClima(c.temaId);
+  c.temaId=mundoDe(c);c.xp??=0;c.pontos??=0;c.inv??=[];c.lugares??=[];c.local??='';c.missoes??=[];c.diario??=[];c.resumo??='';c.hist??=[];c.arqN??=0;c.faccoes??=[];c.props??=[];c.equipe??=[];c.passos??=0;c.uso??={in:0,cw:0,cr:0,out:0,custo:0,n:0};c.fome??=0;c.cansaco??=0;c.ferida??=0;c.arma??='';c.fatos??=[];c.inan??=0;c.luta??=null;c.ultReacao??=-9;c.tempo??=INICIO[c.temaId]??720;c.clima??=sorteioClima(c.temaId);
   c.npcs=(c.npcs||[]).map(n=>({desc:n.nota||'',atitude:0,local:'',objetivo:'',status:'vivo',memoria:[],...n}));
   return c;
 }
@@ -190,7 +190,7 @@ function criarSample(chaveApi){
       if(/credit balance/i.test(t))throw{code:'no_credit'};
       throw{code:'erro_api'};
     }
-    const rd=r.body.getReader(),dec=new TextDecoder();let buf='',text='';
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf='',text='',uso={in:0,cw:0,cr:0,out:0};
     try{
       for(;;){
         const{done,value}=await rd.read();if(done)break;
@@ -199,13 +199,15 @@ function criarSample(chaveApi){
           const linha=buf.slice(0,i).trim();buf=buf.slice(i+1);
           if(!linha.startsWith('data:'))continue;
           try{const ev=JSON.parse(linha.slice(5));
-            if(ev.type==='content_block_delta'&&ev.delta?.type==='text_delta'){text+=ev.delta.text;o.onText&&o.onText({text})}
+            if(ev.type==='message_start'){const u=ev.message?.usage||{};uso.in=u.input_tokens||0;uso.cw=u.cache_creation_input_tokens||0;uso.cr=u.cache_read_input_tokens||0;uso.out=u.output_tokens||0}
+            else if(ev.type==='message_delta'&&ev.usage){uso.out=ev.usage.output_tokens??uso.out}
+            else if(ev.type==='content_block_delta'&&ev.delta?.type==='text_delta'){text+=ev.delta.text;o.onText&&o.onText({text})}
             else if(ev.type==='error')throw{code:'erro_api'};
           }catch(x){if(x&&x.code)throw x}
         }
       }
     }catch(e){throw e?.name==='AbortError'?{code:'cancelled'}:(e&&e.code?e:{code:'rede'})}
-    return{text};
+    return{text,uso};
   };
 }
 function painelChave(){
@@ -313,9 +315,9 @@ ${corta(k.notas.map(d=>'- '+d.texto),800*x)}
 RESUMO GERAL: ${g.resumo}
 VIDA JÁ DESCONTADA OU RECUPERADA NOS ÚLTIMOS TURNOS (já está na ficha, não aplique de novo): ${g.hist.filter(h=>h.r==='s').slice(-4).flatMap(h=>h.t.match(/Vida [+-]\d+/g)||[]).join(', ')||'nenhuma'}`;
 }
-function regras(){
+function regrasPartes(){
   const cheio=sistemasCheio();
-  return `Você é o mestre de um RPG de mesa em texto, em português do Brasil.
+  const fixo=`Você é o mestre de um RPG de mesa em texto, em português do Brasil.
 MUNDO: ${g.mundo}
 PERSONAGEM: ${g.nome}. ${g.conceito}
 ATRIBUTOS: ${ATR.map((a,i)=>a+' +'+g.atr[i]).join(', ')}
@@ -331,29 +333,31 @@ COMO MESTRAR:
 - TEMPO E CLIMA são controlados pelo app (veja a memória): use-os na narração (luz, frio, chuva, ruas vazias, lojas abertas ou fechadas) e nunca os altere. Cada ação leva cerca de 30 minutos; só informe "horas" se algo durar mais de 1 hora (viagem, descanso, espera).
 - FATOS DO APP: linhas [AÇÃO DO APP] e [EVENTO DO MUNDO] já foram resolvidas pelo código (item usado, viagem, sono, fome, evento). Narre exatamente o que dizem, sem inventar resultado e sem mudar números. O app percebe sozinho quando o jogador come, dorme ou usa curativo e já resolve: só narre, sem repetir vida_delta, ganhou, perdeu nem horas por isso. O app já aplica penalidades de fome, cansaço e ferimento nos testes: não as coloque em "mods".
 - COMBATE É NARRATIVO: quando uma luta começar, informe "combate". O jogador descreve livremente como luta (postura, mira, respiração, apoio, terreno, improviso). Leia isso e peça UM teste por rodada, com o atributo adequado e "mods" que reflitam exatamente o que ele descreveu (bem apoiado +1, respiração controlada +1, sem cobertura -1, pressa -1). Valorize planos criativos e bem descritos; ação vaga rende menos. No teste da luta preencha tipo (ataque|defesa|fuga|outro), alvo (nome do inimigo) e efeito (leve|normal|forte: o quanto o plano descrito machucaria se der certo). Pare ANTES do resultado. O app rola o d20, o contra-ataque dos inimigos, o dano e a vida, e devolve [RESULTADO DA LUTA]: narre golpe, reação e contra-ataque de forma vívida e exatamente conforme esse resultado, sem números e sem vida_delta.
+- A NARRAÇÃO MANDA: tudo que você narrar que aconteceu com o personagem tem de estar na ficha deste turno. Item usado, comido ou gasto: "perdeu". Item recebido: "ganhou". Arma que ele passou a empunhar: "equipou". Ferida ou cura: vida_delta. Dormiu ou repousou: "descansou" e "horas". Mudou de lugar: "local". Não narre nada que a ficha não registre.
 - Segunda pessoa, direto, sem markdown, ${curta?'no máximo 2 parágrafos curtos':'no máximo 3 parágrafos curtos'}.
 
 FORMATO OBRIGATÓRIO: a narração, depois uma linha só com @@@ e um JSON válido apenas com o que MUDOU neste turno:
-{"vida_delta":0,"dinheiro_delta":0,"ganhou":["item"],"perdeu":["nome exato do item"],"local":"onde o personagem está agora",
+{"vida_delta":0,"dinheiro_delta":0,"ganhou":["item"],"perdeu":["nome exato do item"],"equipou":"nome exato da arma que passou a empunhar","local":"onde o personagem está agora",
 "lugares":[{"nome":"","desc":"curta","x":0-100,"y":0-100,"liga":["nome de lugar vizinho"],"dono":"nome exato da facção ou reino que domina o lugar, se houver"}],
 "npcs":[{"nome":"","desc":"o que o jogador sabe","atitude":-3 a 3,"local":"","objetivo":"secreto","memoria":"fato novo que este NPC guardou","status":"vivo|morto|sumido"}],
 "missoes":[{"titulo":"","objetivo":"","xp":20 a 80,"status":"ativa|concluida|falhou"}],
 "diario":[{"pasta":"Acontecimentos|Pistas","texto":"fato curto e importante"}],
-"resumo":"resumo geral atualizado, máx. 800 caracteres",${cheio?`
-"faccoes":[{"nome":"","heat_delta":-3 a 3,"nota":"o que sabe/quer"}],"props":[{"nome":"","tipo":"esconderijo|negócio|depósito","local":"","seg":0-3,"desc":"curta"}],"equipe":[{"nome":"","vida_max":8,"vida_delta":0,"equip":["item"],"ordem":"","local":"","sair":false}],`:''}
+"resumo":"resumo geral atualizado, máx. 800 caracteres",
 "combate":omita, ou {"inimigos":[{"nome":"","vida":4 a 20,"dano":1 a 6}]} só quando uma luta começa (máx. 3 inimigos),
 "descansou":true só se o personagem dormiu ou repousou de verdade (4h ou mais),
 "horas":0 a 12 (só se a ação durou mais de 1h; omita senão),
 "teste":null ou {"atributo":"Força|Agilidade|Mente|Lábia","cd":12,"mods":[{"n":"escuro","v":-1}],"motivo":"curto","tipo":"só em luta: ataque|defesa|fuga|outro","alvo":"nome do inimigo","efeito":"leve|normal|forte"}}
-Omita o que não mudou; "teste" é obrigatório. Na primeira cena crie 3 a 5 lugares ligados (x e y espalhados) e uma missão. Vida 0: narre a morte.${cheio?`
+Omita o que não mudou; "teste" é obrigatório. Na primeira cena crie 3 a 5 lugares ligados (x e y espalhados) e uma missão. Vida 0: narre a morte.
+VIDA: "vida_delta" é só o que acontece NESTE turno. Negativo fere, positivo cura. O que já foi aplicado não se repete. Curativo, remédio ou tratamento estanca o ferimento e dá vida (+1 a +4); nunca desconte vida por um ferimento já tratado.`;
+  const due=(g.passos||0)%4===0;
+  const extra=(cheio?'\nCAMPOS EXTRAS DO JSON (opcionais, no mesmo objeto): '+`"faccoes":[{"nome":"","heat_delta":-3 a 3,"nota":"o que sabe/quer"}],"props":[{"nome":"","tipo":"esconderijo|negócio|depósito","local":"","seg":0-3,"desc":"curta"}],"equipe":[{"nome":"","vida_max":8,"vida_delta":0,"equip":["item"],"ordem":"","local":"","sair":false}]`+`
 HEAT: crie facções (polícia, gangues, corporações, guarda, igreja etc., conforme o mundo) só quando a história pedir. Ação com testemunhas, provas ou ligação com a vítima sobe o heat de quem se importaria (+1 a +3); ação limpa não sobe. Heat 3 ou mais: a facção age fora de cena (investiga, paga recompensa, embosca). Só use heat_delta quando mudar.
 PROPRIEDADES: registre só o que o jogador obtém em cena. Em local seguro ele descansa e guarda itens.
 EQUIPE: no máximo 3, só NPCs recrutados em cena. O jogador dá ordens e você narra o resultado; registre ordem, local, vida e equipamento. Use sair:true para tirar.`:`
-SISTEMAS EXTRAS (use quando a história pedir): facções com heat (ações com testemunhas atraem a atenção de quem se importaria; heat alto faz a facção agir fora de cena), propriedades do jogador e equipe de até 3 NPCs. Campos opcionais do JSON: faccoes[{nome,heat_delta -3 a 3,nota}], props[{nome,tipo,local,seg 0-3,desc}], equipe[{nome,vida_max,vida_delta,equip,ordem,local,sair}].`}
-VIDA: "vida_delta" é só o que acontece NESTE turno. Negativo fere, positivo cura. O que já foi aplicado não se repete. Curativo, remédio ou tratamento estanca o ferimento e dá vida (+1 a +4); nunca desconte vida por um ferimento já tratado.
-
-${memoria()}`;
+SISTEMAS EXTRAS (use quando a história pedir): facções com heat (ações com testemunhas atraem a atenção de quem se importaria; heat alto faz a facção agir fora de cena), propriedades do jogador e equipe de até 3 NPCs. Campos opcionais do JSON: faccoes[{nome,heat_delta -3 a 3,nota}], props[{nome,tipo,local,seg 0-3,desc}], equipe[{nome,vida_max,vida_delta,equip,ordem,local,sair}].`)+`\nRESUMO NESTE TURNO: ${due?'atualize o campo "resumo".':'OMITA o campo "resumo" do JSON (ele só é atualizado a cada 4 turnos).'}`;
+  return[fixo,extra+'\n\n'+memoria()];
 }
+const regras=()=>regrasPartes().join('');
 
 function posicao(l){
   let x=lim(l.x,10,90),y=lim(l.y,10,90);
@@ -383,6 +387,7 @@ function aplicar(c,e){
   }
   for(const item of lista(e.perdeu)){const i=c.inv.findIndex(v=>chave(v)===chave(item));if(i>=0){if(tipoUso(c.inv[i])==='comida'){c.fome=Math.max(0,c.fome-4);c.inan=0}avisos.push('Perdeu: '+c.inv[i]);c.inv.splice(i,1)}}
   for(const item of lista(e.ganhou).slice(0,10)){const v=txt(item,50);if(v&&ANACRO[c.temaId]?.test(chave(v))){avisos.push('Fora da época, ignorado: '+v);continue}if(v&&c.inv.length<60){c.inv.push(v);avisos.push('Ganhou: '+v)}}
+  if(e.equipou){const v=txt(e.equipou,50),i=c.inv.findIndex(x=>chave(x)===chave(v));if(i>=0){if(c.arma!==c.inv[i]){c.arma=c.inv[i];avisos.push('Equipou: '+c.arma)}}else if(v&&c.inv.length<60&&!ANACRO[c.temaId]?.test(chave(v))){c.inv.push(v);c.arma=v;avisos.push('Equipou: '+v)}}
   for(const f of lista(e.faccoes).slice(0,5)){
     const nome=txt(f.nome,40);if(!nome)continue;
     let a=c.faccoes.find(o=>chave(o.nome)===chave(nome));
@@ -442,7 +447,7 @@ function separar(text){
 }
 const textoDado=d=>`[ROLAGEM DO APP] Teste de ${d.atributo} (${d.motivo}): d20=${d.n} + ${d.mod} = ${d.total} contra ${d.cd}. Resultado: ${d.ok?'SUCESSO':'FALHA'}${d.n===20?' CRÍTICO':d.n===1?' CRÍTICA':''}. Narre a consequência.${d.luta?' '+d.luta:''}`;
 
-const encurtar=t=>t.length>500?t.slice(0,180)+' […] '+t.slice(-300):t;
+const encurtar=t=>t.length>400?t.slice(0,160)+' […] '+t.slice(-220):t;
 async function narrar(){
   const c=g;
   if(!sample||ocupado)return;
@@ -451,15 +456,17 @@ async function narrar(){
   ocupado=true;erro='';parcial='';ctl=new AbortController();aba='mesa';desenha(true);
   const janela=c.hist.filter(h=>h.r!=='s').slice(eco?-8:-16),inteiras=janela.filter(h=>h.r==='m').slice(-2);
   const turnos=janela.map(h=>h.r==='m'?{role:'assistant',content:inteiras.includes(h)?h.t:encurtar(h.t)}:{role:'user',content:h.r==='d'?textoDado(h.d):h.t});
-  const msgs=[{role:'user',content:regras()},...(turnos.length?turnos:[{role:'user',content:'Comece a campanha com uma cena de abertura que já traga um problema.'}])];
+  const[fixo,vari]=regrasPartes();
+  const msgs=[{role:'user',content:[{type:'text',text:fixo,cache_control:{type:'ephemeral'}},{type:'text',text:vari}]},...(turnos.length?turnos:[{role:'user',content:'Comece a campanha com uma cena de abertura que já traga um problema.'}])];
   if(msgs[msgs.length-1].role!=='user')msgs.push({role:'user',content:'Continue.'});
   if(c.fatos.length){const u=msgs[msgs.length-1];u.content='[FATOS DO APP, já resolvidos pelo código; narre exatamente]\n'+c.fatos.join('\n')+'\n\n'+u.content}
   try{
-    const{text}=await sample(msgs,{cache:false,modelTier:eco?'quick':'default',signal:ctl.signal,onText:({text})=>{
+    const{text,uso}=await sample(msgs,{cache:false,modelTier:eco?'quick':'default',signal:ctl.signal,onText:({text})=>{
       parcial=text.split(/@@|```|\{\s*"/)[0].trim();
       const p=document.getElementById('parcial');
       if(p&&g===c){const r=p.parentElement;const fim=r.scrollHeight-r.scrollTop-r.clientHeight<80;p.textContent=parcial;if(fim)r.scrollTop=r.scrollHeight}
     }});
+    registraUso(c,uso,eco);
     const{narr,e}=separar(text);
     if(!narr)throw{code:'empty_completion'};
     const v0=c.vida;c.hist.push({r:'m',t:narr});c.teste=null;c.fatos=[];
@@ -672,6 +679,20 @@ function climaDaNarracao(c,texto){
   if(!novo||novo===c.clima)return;
   c.clima=novo;if(FRASE[novo])c.hist.push({r:'s',t:FRASE[novo]});
 }
+const PRECO={quick:{in:.10,out:.50,cr:.10,cw:1.25},default:{in:2,out:10,cr:.05,cw:1.25}};/* US$ por milhão; cr e cw multiplicam o preço de entrada */
+function registraUso(c,u,quick){
+  if(!u||!c.uso)return;const p=PRECO[quick?'quick':'default'];
+  const custo=(u.in*p.in+u.cw*p.in*p.cw+u.cr*p.in*p.cr+u.out*p.out)/1e6;
+  for(const k of['in','cw','cr','out'])c.uso[k]+=u[k];c.uso.custo+=custo;c.uso.n++;c.ultimo={...u,custo};
+}
+function painelConsumo(){
+  const u=g.uso||{in:0,cw:0,cr:0,out:0,custo:0,n:0},L=g.ultimo,f=n=>Math.round(n).toLocaleString('pt-BR'),usd=v=>'US$ '+v.toFixed(v<1?4:2).replace('.',',');
+  const d=el('details',{open:abertas.has('Consumo'),ontoggle:()=>d.open?abertas.add('Consumo'):abertas.delete('Consumo')},el('summary',{},'Consumo de tokens'),el('div',{},
+    L?el('p',{},el('b',{},'Última jogada: '),`${f(L.in+L.cw+L.cr)} de entrada (${f(L.cr)} do cache) + ${f(L.out)} de resposta · ${usd(L.custo)}`):el('p',{class:'dim'},'Ainda sem jogadas medidas nesta campanha.'),
+    el('p',{},el('b',{},'Campanha toda: '),`${u.n} jogadas · ${f(u.in+u.cw+u.cr)} de entrada, ${f(u.out)} de resposta · ${usd(u.custo)}`),
+    el('p',{class:'dim'},'Estimativa com os preços públicos. A conta de verdade está no site da Anthropic.')));
+  return d;
+}
 function mudaClima(c){
   if(Math.random()>.14)return null;
   const L=listaClima(c.temaId).filter(x=>x[0]!==c.clima),tot=L.reduce((a,x)=>a+x[2],0);let r=Math.random()*tot;
@@ -736,19 +757,20 @@ function aplicaItem(c,i){
 function usar(i){if(!podeItem())return;if(!tipoUso(g.inv[i]))return;const r=aplicaItem(g,i);fato(r.t,r.s)}
 function sono(c){
   const seguro=c.props.some(p=>chave(p.local)===chave(c.local)&&p.seg>=2);
-  const av=passaTempo(c,480);for(let i=0;i<3;i++){const f=mudaClima(c);if(f)av.push(f)}
-  c.cansaco=0;const d=Math.min(seguro?4:2,vidaMax(c)-c.vida);c.vida+=d;
-  c.hist.push({r:'s',t:['Dormiu 8h'+(seguro?' em local seguro':' ao relento'),d?'Vida +'+d:null,...av].filter(Boolean).join('  ·  ')});
-  c.fatos.push(`[AÇÃO DO APP] ${c.nome} dormiu 8 horas ${seguro?'em local seguro':'ao relento, sem segurança'}. Agora são ${hhmm(c.tempo)}, clima: ${climaNome(c)}. Narre o sono e o que acontecer durante ou ao acordar.`);
-  eventoMundo(c,seguro?.1:.3);
+  const ev=Math.random()<(seguro?.1:.3),h=ev?2+Math.floor(Math.random()*5):8;
+  const av=passaTempo(c,h*60);for(let i=0;i<Math.ceil(h/3);i++){const f=mudaClima(c);if(f)av.push(f)}
+  c.cansaco=ev?Math.max(0,c.cansaco-h*1.25):0;const d=Math.min(Math.round((seguro?4:2)*h/8),vidaMax(c)-c.vida);c.vida+=d;
+  c.hist.push({r:'s',t:['Dormiu '+h+'h'+(ev?', acordou com um evento':'')+(seguro?' em local seguro':' ao relento'),d?'Vida +'+d:null,...av].filter(Boolean).join('  ·  ')});
+  c.fatos.push(`[AÇÃO DO APP] ${c.nome} dormiu ${h} horas${ev?' e foi acordado por um evento':''} ${seguro?'em local seguro':'ao relento, sem segurança'}. Agora são ${hhmm(c.tempo)}, clima: ${climaNome(c)}. Narre o sono e o que acontecer durante ou ao acordar.`);
+  if(ev)eventoMundo(c,1);
 }
 function dormir(){if(!podeAgir())return;sono(g);salvar();desenha()}
 /* o jogador escreve em texto livre; o código percebe comer, dormir e se curar e resolve, para não depender do mestre lembrar */
 const nega=t=>/\b(nao|sem|nunca|procuro|onde|depois|antes)\b/.test(t);
 function porTexto(c,fala){
   if(c.luta)return;const tx=chave(fala.t||'');if(nega(tx))return;
-  if(/\b(durmo|vou dormir|dormir ate|descanso|vou descansar|cochilo|passo a noite)\b/.test(tx))return sono(c);
-  const k=c.inv.findIndex(i=>{const t=tipoUso(i);return((t==='comida'&&/\b(como|comer|devoro|engulo|mastigo)\b/.test(tx))||(t==='cura'&&/\b(uso|usar|aplico|aplicar|bebo|tomo|enfaixo|curo|trato)\b/.test(tx)))&&palavras(i).some(w=>tx.includes(w))});
+  if(/\b(durmo|dormir|vou dormir|dormir ate|descanso|vou descansar|cochilo|cochilar|passo a noite|me deito|vou deitar|vou me deitar|deito[- ]me|vou (para|pra) (a )?cama|deito (na cama|no leito|na rede|no colchao|no saco de dormir|para dormir|pra dormir|para descansar|pra descansar|e durmo)|adormeco|pego no sono)\b/.test(tx))return sono(c);
+  const k=c.inv.findIndex(i=>{const t=tipoUso(i);return((t==='comida'&&/\b(como|comer|devoro|engulo|mastigo)\b/.test(tx))||(t==='cura'&&/\b(uso|usar|aplico|aplicar|bebo|tomo|enfaixo|curo|trato)\b/.test(tx))||(t==='arma'&&i!==c.arma&&/\b(equipo|empunho|saco|pego|desembainho|seguro|uso|troco)\b/.test(tx)))&&palavras(i).some(w=>tx.includes(w))});
   if(k>=0){const r=aplicaItem(c,k);c.fatos.push('[AÇÃO DO APP] '+r.t);c.hist.push({r:'s',t:r.s})}
 }
 const estadoCorpo=c=>{const L=[];if(c.fome>=6)L.push(c.fome>=9?'faminto, fraco':'com fome');if(c.cansaco>=6)L.push(c.cansaco>=9?'esgotado, quase caindo':'cansado');if(c.ferida>c.tempo)L.push('ferido');return L.length?'. ESTADO DO CORPO (deixe transparecer na cena, sem citar números): '+L.join('; '):''};
@@ -1143,7 +1165,7 @@ function extrasFicha(){
       el('div',{class:'linha'},el('span',{class:'tag'},`vida ${m.vida}/${m.vmax}`),m.local?el('span',{class:'tag'},m.local):null,m.ordem?el('span',{class:'tag'},'ordem: '+m.ordem):null),
       el('p',{class:'dim'},'Equipamento: '+(m.equip.join(', ')||'nenhum')),
       dest.length&&g.vida>0?el('div',{class:'linha',style:'margin-top:8px'},sel,el('button',{onclick:()=>{rascunho=`Mando ${m.nome} para ${sel.value}.`;aba='mesa';desenha(true)}},'Mandar')):null)});
-  return[sec('Facções',fac),sec('Propriedades',props),sec('Equipe',eq)].filter(Boolean);
+  return[sec('Facções',fac),sec('Propriedades',props),sec('Equipe',eq),painelConsumo()].filter(Boolean);
 }
 function ficha(){
   return[el('h2',{style:'margin-top:0'},g.nome),el('p',{class:'dim'},g.conceito),
