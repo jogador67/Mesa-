@@ -464,7 +464,7 @@ async function narrar(){
     if(!narr)throw{code:'empty_completion'};
     const v0=c.vida;c.hist.push({r:'m',t:narr});c.teste=null;c.fatos=[];
     if(e){const av=aplicar(c,e);if(av.length)c.hist.push({r:'s',t:av.join('  ·  ')})}
-    else erro='A ficha não atualizou neste turno.';esfriar(c);reacaoHeat(c);if(g===c)somCena(narr,v0-c.vida);
+    else erro='A ficha não atualizou neste turno.';esfriar(c);reacaoHeat(c);climaDaNarracao(c,narr);if(g===c)somCena(narr,v0-c.vida);
     if(saves.some(s=>s.id===c.id))salvar(c);
   }catch(x){
     const m={rate_limited:'Limite de uso atingido. Espere um pouco e tente de novo.',bad_key:'A chave da API não foi aceita. Volte ao menu inicial e confira ou troque a chave.',no_credit:'Acabou o crédito da sua conta de API. Adicione crédito no site da Anthropic e tente de novo.',rede:'Sem conexão com a internet. Tente de novo.',refused:'O mestre recusou essa ação. Toque em Editar ação e escreva outra.',cancelled:''};
@@ -659,6 +659,19 @@ const ANACRO={
 const listaClima=id=>CLIMAS[id]||CLIMAS.livre;
 const sorteioClima=id=>{const L=listaClima(id),tot=L.reduce((a,x)=>a+x[2],0);let r=Math.random()*tot;for(const x of L){r-=x[2];if(r<=0)return x[0]}return L[0][0]};
 const climaNome=c=>(listaClima(c.temaId).find(x=>x[0]===c.clima)||[0,c.clima])[1];
+/* o mestre narrou o tempo: o app acompanha. O sorteio do app continua valendo; isto só ajusta quando a narração diz que o tempo mudou. */
+const CLIMA_TXT=[['poeira',/\b(tempestade de poeira|nuvem de poeira)\b/],['tempestade',/\b(tempestade|trovoad\w*|trovao|trovoes|relampag\w*)\b/],['chuva',/\b(chuva|chuvos\w*|chove\w*|chovia|chuvisc\w*|garoa|aguaceiro)\b/],['neve',/\b(neve|nevasca|nevar|nevando|neva)\b/],['neblina',/\b(neblina|nevoeiro|nevoa)\b/],['smog',/\bsmog\b/]];
+const CLIMA_NEG=/\b(nao|nem|sem|nunca|nenhum\w*|lembr\w*|recorda\w*|memoria|ontem|talvez|ameac\w*|previs\w*|podia|poderia)\b/;
+const CLIMA_FIM=/\b(a chuva (para|cessa|passa|diminui|amaina)|parou de chover|deixou de chover|a tempestade (passa|acaba|termina)|estiou)\b/;
+function climaDaNarracao(c,texto){
+  const L=listaClima(c.temaId).map(x=>x[0]),fr=chave(texto).split(/[.!?\n]+/).filter(x=>x&&!CLIMA_NEG.test(x)),tem=re=>fr.some(x=>re.test(x));
+  let novo=null;
+  for(const[id,re]of CLIMA_TXT)if(L.includes(id)&&tem(re)){novo=id;break}
+  if(novo==='chuva'&&(c.clima==='chuva'||c.clima==='tempestade'))novo=null;
+  if(!novo&&(c.clima==='chuva'||c.clima==='tempestade')&&tem(CLIMA_FIM))novo=['nublado','limpo'].find(x=>L.includes(x))||null;
+  if(!novo||novo===c.clima)return;
+  c.clima=novo;if(FRASE[novo])c.hist.push({r:'s',t:FRASE[novo]});
+}
 function mudaClima(c){
   if(Math.random()>.14)return null;
   const L=listaClima(c.temaId).filter(x=>x[0]!==c.clima),tot=L.reduce((a,x)=>a+x[2],0);let r=Math.random()*tot;
