@@ -956,8 +956,26 @@ const SFX={
     gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(v,t+.06);gn.gain.setValueAtTime(v,t+.5);gn.gain.exponentialRampToValueAtTime(.001,t+.9);
     o.connect(f1);o.connect(f2);f1.connect(gn);f2.connect(gn);gn.connect(MUS.a);o.start(t);lf.start(t);o.stop(t+1);lf.stop(t+1);
   },
-  grilo:()=>{const f=4300+Math.random()*900,n=3+Math.floor(Math.random()*2);for(let i=0;i<n;i++)tomO(f,0,.045,{v:.02,att:.006,d:i*.075})},
-  sapo:()=>{const f=160+Math.random()*80,n=2+Math.floor(Math.random()*3);for(let i=0;i<n;i++)tomO(f*1.2,f*.8,.09,{tipo:'square',v:.05,d:i*.13,lp:500})},
+  /* grilo: vários "trrr-trrr" de 3 a 4 pulsos rápidos, que crescem dentro de cada canto, repetidos por alguns segundos; até 3 grilos ao mesmo tempo, cada um com altura própria */
+  grilo:()=>{
+    const now=MUS.ctx.currentTime;AMB.gv=(AMB.gv||[]).filter(x=>x>now);if(AMB.gv.length>=3)return;
+    const f=4000+Math.random()*1000,p=.34+Math.random()*.18,n=5+Math.floor(Math.random()*4),np=3+Math.floor(Math.random()*2);
+    AMB.gv.push(now+n*p);
+    for(let k=0;k<n;k++)for(let i=0;i<np;i++){const d=k*p+i*.024,fi=f*(1+(Math.random()-.5)*.006);
+      tomO(fi,0,.032,{v:.009+i*.0022,att:.005,d});tomO(fi*2,0,.022,{v:.003,att:.005,d})}
+  },
+  /* sapo: "croac" gutural: onda rica em harmônicos, pulsando rápido (garganta) e passando por dois formantes, com a altura caindo; 2 a 3 coaxares em sequência */
+  sapo:()=>{
+    const c=MUS.ctx,t0=c.currentTime,r=Math.random,f=130+r()*60,n=2+Math.floor(r()*2);
+    for(let k=0;k<n;k++){
+      const t=t0+k*(.27+r()*.05),dur=.21,o=c.createOscillator(),am=c.createOscillator(),ag=ganho(.5),mg=ganho(.5),gn=ganho(0),f1=filtro('bandpass',420+r()*120,3),f2=filtro('bandpass',1150+r()*200,4);
+      o.type='sawtooth';o.frequency.setValueAtTime(f*1.25,t);o.frequency.exponentialRampToValueAtTime(f*.85,t+dur);
+      am.frequency.value=36+r()*12;am.connect(ag);ag.connect(mg.gain);
+      gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(.1,t+.05);gn.gain.exponentialRampToValueAtTime(.001,t+dur);
+      o.connect(mg);mg.connect(f1);mg.connect(f2);f1.connect(gn);f2.connect(gn);gn.connect(MUS.a);
+      o.start(t);am.start(t);o.stop(t+dur+.05);am.stop(t+dur+.05);
+    }
+  },
   passaro:()=>{const f=2400+Math.random()*1800;[0,1].forEach(i=>tomO(f,f*(1.15+Math.random()*.3),.11,{v:.04,d:i*.16}));if(Math.random()<.5)tomO(f*1.3,f*.9,.1,{v:.035,d:.5})},
   corvo:()=>{tomO(420,260,.35,{tipo:'sawtooth',v:.08,lp:1200});tomO(400,230,.35,{tipo:'sawtooth',v:.07,d:.45,lp:1100})},
   buzina:()=>{tomO(420,0,.4,{tipo:'square',v:.04,lp:1500});tomO(520,0,.4,{tipo:'square',v:.03,lp:1500})},
@@ -973,8 +991,8 @@ function ambTique(){
   const r=Math.random,fora=!A.dentro,ch=['chuva','tempestade','neve','poeira'].includes(A.clima);
   const mato=['floresta','fazenda','montanha','ruinas','lugar'].includes(A.tipo);
   if(A.noite&&fora&&!ch&&A.mundo!=='cyber'){
-    if(r()<(mato?.55:(A.tipo==='porto'||A.tipo==='cidade')?.14:0))SFX.grilo();
-    if(['floresta','fazenda','porto','lugar'].includes(A.tipo)&&r()<.1)SFX.sapo();
+    if(r()<(mato?.3:(A.tipo==='porto'||A.tipo==='cidade')?.07:0))SFX.grilo();
+    if(['floresta','fazenda','porto','lugar'].includes(A.tipo)&&r()<.035)SFX.sapo();
   }
   if(!A.noite&&fora&&!ch&&A.mundo!=='cyber'){
     if((mato||(A.tipo==='cidade'&&A.mundo==='fantasia'))&&r()<(A.mundo==='sobrev'?.02:.2))SFX.passaro();
