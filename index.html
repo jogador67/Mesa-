@@ -973,7 +973,6 @@ const SFX={
   explosao:d=>{tomN(1.5,{f:1800,g2:50,tipo:'lowpass',v:.7,d});tomO(80,28,1,{v:.6,d})},
   trovao:d=>{tomN(3,{f:260,g2:50,tipo:'lowpass',v:.5,att:.08,d});tomN(2,{f:200,g2:40,tipo:'lowpass',v:.3,att:.2,d:d+.5})},
   grito:(d,v=.1)=>{somUm('dor',{v:Math.min(.45,v*4),d})},
-  passaro:()=>{const f=2400+Math.random()*1800;[0,1].forEach(i=>tomO(f,f*(1.15+Math.random()*.3),.11,{v:.04,d:i*.16}));if(Math.random()<.5)tomO(f*1.3,f*.9,.1,{v:.035,d:.5})},
   corvo:()=>{tomO(420,260,.35,{tipo:'sawtooth',v:.08,lp:1200});tomO(400,230,.35,{tipo:'sawtooth',v:.07,d:.45,lp:1100})},
   buzina:()=>{tomO(420,0,.4,{tipo:'square',v:.04,lp:1500});tomO(520,0,.4,{tipo:'square',v:.03,lp:1500})},
   bip:()=>{tomO(1400,0,.06,{tipo:'square',v:.035,lp:3000});tomO(1400,0,.06,{tipo:'square',v:.035,d:.12,lp:3000})},
@@ -992,7 +991,6 @@ function ambTique(){
   const cem=/cemiterio/.test(A.nome),corpos=/\b(corpos?|cadaveres?|mortos?|batalha|massacre|carnificina|vala|forca|esqueletos?)\b/.test(A.nome+' '+A.desc);
   if(!A.noite&&!ch&&(cem||(corpos&&!A.dentro&&['ruinas','lugar'].includes(A.tipo)))&&r()<.015)somUm('corvo',{v:.3});
   if(!A.noite&&fora&&!ch&&A.mundo!=='cyber'){
-    if((mato||(A.tipo==='cidade'&&A.mundo==='fantasia'))&&r()<(A.mundo==='sobrev'?.02:.2))SFX.passaro();
     if(A.mundo==='sobrev'&&r()<.025)SFX.corvo();
   }
   if(fora&&A.tipo==='cidade'&&A.mundo==='mafia'&&r()<.012)SFX.buzina();
