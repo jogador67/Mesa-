@@ -67,6 +67,20 @@ select{background:var(--panel);border:1px solid var(--line);border-radius:10px;p
 @keyframes fimdado{0%{transform:scale(1.35)}100%{transform:scale(1)}}
 .dadoFim{animation:fimdado .5s ease-out}
 @media (prefers-reduced-motion:reduce){.giro,.dadoFim{animation:none}}
+.etq{display:block;margin-top:8px;font:500 .68rem var(--t);letter-spacing:.05em;text-transform:uppercase;color:var(--dim);white-space:normal}
+.refaz{display:block;margin:-8px 0 18px;font-size:.85rem;padding:7px 12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.chip{font-size:.85rem;padding:6px 11px;border-radius:999px;text-align:left}
+.bk{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:.88rem}.bk span{flex:1 1 100%}
+.retoma p{margin-top:6px}.retoma button{margin-top:10px}
+header{position:relative;overflow:hidden;background:var(--ceu,none)}header>*{position:relative}
+.sil{position:absolute;left:0;right:0;bottom:0;height:34px;opacity:.55;background-repeat:repeat-x;background-position:bottom;background-size:auto 100%;pointer-events:none}
+.msg.m{font-family:var(--s);line-height:1.65}
+.msg.j{margin-left:16%;padding:8px 12px;border-radius:14px 14px 4px 14px;background:color-mix(in srgb,var(--accent) 16%,var(--panel));border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line))}
+body.baixa::after{content:"";position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 90px 10px rgba(200,30,20,.45);animation:bat 1.6s ease-in-out infinite;z-index:5}
+body.dano #app{animation:treme .35s}
+body.dano::before{content:"";position:fixed;inset:0;pointer-events:none;background:rgba(220,40,30,.28);animation:flash .5s forwards;z-index:6}
+@keyframes bat{50%{opacity:.4}}@keyframes treme{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}@keyframes flash{to{opacity:0}}
+@media (prefers-reduced-motion:reduce){body.baixa::after,body.dano #app,body.dano::before{animation:none}}
 </style>
 <div id="app"></div>
 <script>
@@ -85,20 +99,20 @@ let sample,col=null,saves=[],g=null,ocupado=false,ctl=null,erro='',parcial='',ab
 let fila=Promise.resolve(),abertas=new Set(['Acontecimentos']),rolando=null;
 let info='',verAntigo=false;
 let curta=false;try{curta=localStorage.getItem('mesa-curta')==='1'}catch{}
-let eco=true;try{eco=localStorage.getItem('mesa-eco')!=='0'}catch{}
+let eco=false;try{eco=localStorage.getItem('mesa-eco')==='1'}catch{}
 
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k==='class')e.className=v;else if(k.startsWith('on'))e[k]=v;else if(k in e&&k!=='list')e[k]=v;else e.setAttribute(k,v)}e.append(...kids.filter(x=>x!=null&&x!==false));return e};
 const svg=(tag,at={},...kids)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const[k,v]of Object.entries(at)){if(k.startsWith('on'))e[k]=v;else e.setAttribute(k,v)}e.append(...kids);return e};
 const chave=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
 const txt=(v,n)=>String(v??'').trim().slice(0,n);
 const lim=(v,a,b)=>Math.max(a,Math.min(b,Math.round(Number(v)||0)));
-const botaoEco=()=>el('button',{'aria-pressed':String(eco),onclick:()=>{eco=!eco;try{localStorage.setItem('mesa-eco',eco?'1':'0')}catch{}desenha()}},'Modo econômico: '+(eco?'ligado':'desligado'));
+const botaoEco=()=>el('button',{'aria-pressed':String(eco),onclick:()=>{eco=!eco;try{localStorage.setItem('mesa-eco',eco?'1':'0')}catch{}desenha()}},(eco?'Modo: econômico (só Haiku)':'Modo: automático (Sonnet + Haiku)'));
 const botaoCurta=()=>el('button',{onclick:()=>{curta=!curta;try{localStorage.setItem('mesa-curta',curta?'1':'0')}catch{}desenha()}},'Narração: '+(curta?'curta':'detalhada'));
 const nivel=c=>1+Math.floor(c.xp/100), vidaMax=c=>10+2*(nivel(c)-1);
 const mundoDe=c=>c.temaId||TEMAS.find(t=>t.nome===c.temaNome)?.id||'mafia';
 
 function migrar(c){
-  c.temaId=mundoDe(c);c.xp??=0;c.pontos??=0;c.inv??=[];c.lugares??=[];c.local??='';c.missoes??=[];c.diario??=[];c.resumo??='';c.hist??=[];c.arqN??=0;c.faccoes??=[];c.props??=[];c.equipe??=[];c.passos??=0;c.uso??={in:0,cw:0,cr:0,out:0,custo:0,n:0};c.fome??=0;c.cansaco??=0;c.ferida??=0;c.arma??='';c.fatos??=[];c.inan??=0;c.luta??=null;c.ultReacao??=-9;c.tempo??=INICIO[c.temaId]??720;c.clima??=sorteioClima(c.temaId);
+  c.temaId=mundoDe(c);c.xp??=0;c.pontos??=0;c.inv??=[];c.lugares??=[];c.local??='';c.missoes??=[];c.diario??=[];c.resumo??='';c.hist??=[];c.arqN??=0;c.faccoes??=[];c.props??=[];c.equipe??=[];c.passos??=0;c.uso??={in:0,cw:0,cr:0,out:0,custo:0,n:0};c.fome??=0;c.cansaco??=0;c.ferida??=0;c.arma??='';c.fatos??=[];c.inan??=0;c.luta??=null;c.ultReacao??=-9;c.tempo??=INICIO[c.temaId]??720;c.clima??=sorteioClima(c.temaId);c.visitados??=c.local?[chave(c.local)]:[];c.novoLugar??=false;c.mConcl??=-9;c.opcoes??=[];c.sbk??=Math.min(c.passos||0,BK_CADA);c.bkTs??=0;
   c.npcs=(c.npcs||[]).map(n=>({desc:n.nota||'',atitude:0,local:'',objetivo:'',status:'vivo',memoria:[],...n}));
   return c;
 }
@@ -145,6 +159,7 @@ function salvar(c=g){
 }
 function apagar(id){
   const c=saves.find(s=>s.id===id);
+  limpaSnap({id});
   for(let n=1;n<=(c?.arqN||0);n++){const k=idArq(c,n);delete chunkRam[k];try{localStorage.removeItem('mesa-a-'+k)}catch{}if(col)fila=fila.then(()=>col.doc(k).delete()).catch(()=>{})}
   saves=saves.filter(s=>s.id!==id);gravarLocal();if(col)fila=fila.then(()=>col.doc(id).delete()).catch(()=>{});desenha()
 }
@@ -156,9 +171,9 @@ async function exportar(c){
   try{
     const blob=new Blob([data],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=u;a.download='mesa-'+slug(c.nome)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
-    info='Backup gerado. Procure o arquivo em Downloads.';
+    info='Backup gerado. Procure o arquivo em Downloads.';marcaBackup(c);
   }catch(e){
-    try{await navigator.clipboard.writeText(data);info='Não consegui baixar o arquivo. O backup foi copiado: cole em um bloco de notas e guarde.'}catch{info='Não consegui exportar neste aparelho.'}
+    try{await navigator.clipboard.writeText(data);info='Não consegui baixar o arquivo. O backup foi copiado: cole em um bloco de notas e guarde.';marcaBackup(c)}catch{info='Não consegui exportar neste aparelho.'}
   }
   desenha();
 }
@@ -173,6 +188,111 @@ function importar(texto){
   }catch{info='Arquivo inválido. Use um backup gerado por este app.'}
 }
 
+/* VISUAL: céu do cabeçalho (hora + clima), silhueta do mundo e feedback de dano. Só CSS/SVG, sem IA. */
+const CEU={madrugada:['#0a1026','#1a2447'],'manhã':['#3b5878','#e0b26a'],tarde:['#3a6b95','#9cc3d9'],entardecer:['#3a2748','#d0703a'],noite:['#070a16','#141c38']};
+const SIL={
+  mafia:'M0 34V18h10V10h14v8h8V4h16v14h10v-8h12v10h14V12h12v22z',
+  cyber:'M0 34V20h8V6h6v14h10V12h12V2h6v10h10v8h14V8h8v26z',
+  fantasia:'M0 34 18 12l12 14 14-20 20 28 14-16 18 22v10z',
+  sobrev:'M0 34V24l16-6 12 4 10-12h6l8 14 14-4 20 6 14-8v16z',
+  livre:'M0 34V22c20-14 40 6 60-4s40 4 60-4v20z'};
+function ceuCss(c){
+  const[a,b]=CEU[faseDe(c.tempo)]||CEU.noite,mau=/chuv|tempest|neblin|nubl|neve|garoa|trovoad/i.test(climaNome(c));
+  return `--ceu:linear-gradient(rgba(0,0,0,${mau?.55:.42}),rgba(0,0,0,${mau?.55:.42})),linear-gradient(180deg,${a},${b})`;
+}
+function silCss(c){
+  const p=SIL[c.temaId]||SIL.livre;
+  return `background-image:url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='120' height='34' viewBox='0 0 120 34'><path d='${p}' fill='black'/></svg>`)}")`;
+}
+function efeitoDano(d){
+  if(!(d>0))return;
+  const b=document.body;b.classList.remove('dano');void b.offsetWidth;b.classList.add('dano');setTimeout(()=>b.classList.remove('dano'),600);
+}
+
+/* QUALIDADE DE VIDA: backup lembrado, armazenamento protegido e o cartão "Onde você parou". Nada aqui chama a IA. */
+const BK_CADA=50;            // a cada quantas jogadas o app lembra do backup
+let bkMsg='',retomar=false,persistido=null,tentouPersist=false;
+function marcaBackup(c){c.sbk=0;c.bkTs=Date.now();gravarLocal()}
+/* pede ao navegador para não apagar as campanhas sozinho; sem 'ativo' só consulta (não abre pedido de permissão) */
+async function pedePersistencia(ativo){
+  try{
+    const st=navigator.storage;if(!st||!st.persisted)return;
+    let ok=await st.persisted();
+    if(!ok&&ativo&&!tentouPersist&&st.persist){tentouPersist=true;ok=await st.persist()}
+    if(ok!==persistido){persistido=ok;if(!g)menu()}
+  }catch{}
+}
+const avisoPersist=()=>persistido===null?null:el('p',{class:'dim',style:'margin-bottom:8px'},persistido?'Armazenamento protegido: o navegador não apaga as campanhas sozinho.':'Armazenamento não protegido: o navegador pode apagar as campanhas se faltar espaço. Exporte backups e, se puder, instale o app na tela inicial.');
+function faixaBackup(){
+  if(!g||ocupado||rolando)return null;
+  if((g.sbk||0)<BK_CADA)return bkMsg?el('p',{class:'dim',style:'margin-bottom:8px'},bkMsg):null;
+  return el('div',{class:'bk'},el('span',{},bkMsg||`Faça um backup: ${g.sbk} jogadas desde a última cópia.`),
+    el('button',{class:'pri',onclick:async()=>{await exportar(g);bkMsg=info;desenha()}},'Exportar agora'),
+    el('button',{onclick:()=>{g.sbk=Math.max(0,BK_CADA-20);bkMsg='';salvar();desenha()}},'Depois'));
+}
+function cartaoRetomada(){
+  if(!retomar||!g)return null;
+  const m=g.missoes.find(x=>x.status==='ativa'),rev=[...g.hist].reverse();
+  const j=rev.find(h=>h.r==='j'),mm=rev.find(h=>h.r==='m');
+  const corta=(t,n)=>t.length>n?t.slice(0,n-1).trimEnd()+'…':t;
+  return el('div',{class:'card retoma'},
+    el('h3',{},'Onde você parou'),
+    el('p',{class:'dim'},`${g.local||g.temaNome} · ${tempoTxt(g)}`),
+    g.luta?el('p',{},el('b',{},'Em combate: '),g.luta.ini.filter(i=>i.vida>0).map(i=>i.nome).join(', ')):null,
+    g.teste?el('p',{},el('b',{},'Pendente: '),`o mestre pediu um teste de ${g.teste.atributo} contra ${g.teste.cd}.`):null,
+    m?el('p',{},el('b',{},'Missão: '),`${m.titulo}. ${m.objetivo}`):null,
+    g.resumo?el('p',{},el('b',{},'Até aqui: '),corta(g.resumo,320)):null,
+    j?el('p',{},el('b',{},'Sua última ação: '),corta(j.t,160)):null,
+    mm?el('p',{},el('b',{},'O mestre respondeu: '),corta(mm.t,220)):null,
+    el('button',{class:'pri',onclick:()=>{retomar=false;desenha(true)}},'Continuar'));
+}
+
+/* REFAZER COM SONNET: antes de cada chamada ao mestre guardo um retrato do que a resposta pode mudar.
+   Fica numa chave própria do aparelho (não pesa na campanha) e só vale para a última resposta. */
+const SNAP_CAMPOS=['vida','dinheiro','xp','pontos','tempo','clima','fome','cansaco','inan','ferida','arma','local','resumo','passos','ultReacao','teste','luta','fatos','inv','lugares','npcs','missoes','faccoes','props','equipe','visitados','novoLugar','mConcl','opcoes'];
+const snapRam={};
+const chSnap=c=>'mesa-snap-'+c.id;
+const copia=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
+function gravarSnap(c,s){
+  snapRam[c.id]=s;
+  try{const j=JSON.stringify(s);if(j.length<250000)localStorage.setItem(chSnap(c),j);else localStorage.removeItem(chSnap(c))}
+  catch{try{localStorage.removeItem(chSnap(c))}catch{}}
+}
+function lerSnap(c){
+  if(snapRam[c.id])return snapRam[c.id];
+  try{const s=JSON.parse(localStorage.getItem(chSnap(c)));if(s&&s.id&&s.c)return snapRam[c.id]=s}catch{}
+  return null;
+}
+function limpaSnap(c){delete snapRam[c.id];try{localStorage.removeItem(chSnap(c))}catch{}}
+function tirarSnap(c){
+  const s={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),c:{},dn:[]};
+  for(const k of SNAP_CAMPOS)if(c[k]!==undefined)s.c[k]=copia(c[k]);
+  gravarSnap(c,s);return s;
+}
+function restaurar(c,s){
+  for(const k of SNAP_CAMPOS)if(k in s.c)c[k]=copia(s.c[k]);
+  c.hist=c.hist.filter(h=>h.b!==s.id);
+  if(s.dn&&s.dn.length)c.diario=c.diario.filter(d=>d.pasta==='Anotações'||!s.dn.includes(d.texto));
+}
+/* o botão só aparece se a última resposta foi do Haiku e nada mudou depois dela */
+function podeRefazer(){
+  if(!g||!sample||ocupado||rolando||aba!=='mesa')return false;
+  let i=g.hist.length-1;while(i>=0&&g.hist[i].r!=='m')i--;
+  if(i<0)return false;
+  const m=g.hist[i];if(m.mod!=='H'||!m.b)return false;
+  const s=lerSnap(g);if(!s||s.id!==m.b)return false;
+  return g.hist.slice(i).every(h=>h.b===s.id);
+}
+const botaoRefazer=()=>podeRefazer()?el('button',{class:'refaz',onclick:refazer},'Refazer com Sonnet'):null;
+function refazer(){
+  if(!podeRefazer())return;
+  const c=g,s=lerSnap(c);
+  restaurar(c,s);erro='';
+  c.sbk=Math.max(0,(c.sbk||0)-1);   // a resposta descartada não conta para o lembrete de backup
+  salvar(c);
+  narrar({forcarSonnet:true,refeito:true});
+}
+
 /* IA: chamada direta à API da Anthropic com a chave do próprio jogador, guardada só neste aparelho */
 const lerChave=()=>{try{return localStorage.getItem('mesa-chave')||''}catch{return''}};
 function criarSample(chaveApi){
@@ -181,7 +301,7 @@ function criarSample(chaveApi){
     try{
       r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:o.signal,
         headers:{'content-type':'application/json','x-api-key':chaveApi,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-        body:JSON.stringify({model:o.modelTier==='quick'?'claude-haiku-5-5':'claude-sonnet-5-5',max_tokens:2000,stream:true,messages:msgs})});
+        body:JSON.stringify({model:o.modelTier==='quick'?'claude-haiku-5-5':'claude-sonnet-5-5',max_tokens:o.maxTokens||2000,stream:true,messages:msgs})});
     }catch(e){throw e?.name==='AbortError'?{code:'cancelled'}:{code:'rede'}}
     if(!r.ok){
       let t='';try{t=await r.text()}catch{}
@@ -245,7 +365,7 @@ function menu(){
     painelChave(),
     saves.length?el('h2',{},'Continuar'):null,
     ...saves.map(s=>{const x=el('button',{'aria-label':'Apagar campanha de '+s.nome,onclick:()=>{if(x.dataset.c)apagar(s.id);else{x.dataset.c=1;x.textContent='Confirmar?'}}},'Apagar');
-      return el('div',{class:'save'},el('button',{onclick:()=>{g=migrar(s);erro='';info='';verAntigo=false;aba='mesa';lugarSel='';desenha(true)}},el('b',{},s.nome),el('div',{class:'dim'},`${s.temaNome} · nível ${nivel(migrar(s))} · vida ${s.vida}`)),el('button',{'aria-label':'Exportar campanha de '+s.nome,onclick:()=>exportar(s)},'Exportar'),x)}),
+      return el('div',{class:'save'},el('button',{onclick:()=>{g=migrar(s);erro='';info='';verAntigo=false;aba='mesa';lugarSel='';bkMsg='';retomar=g.hist.some(h=>h.r==='m');pedePersistencia(true);desenha(true)}},el('b',{},s.nome),el('div',{class:'dim'},`${s.temaNome} · nível ${nivel(migrar(s))} · vida ${s.vida}`)),el('button',{'aria-label':'Exportar campanha de '+s.nome,onclick:()=>exportar(s)},'Exportar'),x)}),
     el('h2',{},'Novo mundo'),
     el('div',{class:'temas'},...TEMAS.map(x=>el('button',{'aria-pressed':String(x.id===t),style:'--c:'+x.cor,onclick:()=>{novo.tema=x.id;menu()}},x.nome))),
     t==='livre'?el('div',{style:'margin-top:8px'},campo('mundo','Descreva o mundo, época e clima',true)):null,
@@ -254,6 +374,7 @@ function menu(){
     ...atributos(novo.atr,pts,0,3,(i,d)=>{novo.atr[i]+=d;menu()}),
     el('div',{class:'linha',style:'margin-top:20px'},comecar,botaoEco(),botaoCurta(),botaoMusica(),botaoSons(),botaoFx()),
     el('h2',{},'Backup'),
+    avisoPersist(),
     el('div',{class:'linha'},el('button',{onclick:()=>entrada.click()},'Importar backup'),entrada),
     el('details',{style:'margin-top:10px'},el('summary',{},'Colar backup'),el('div',{},colar,el('button',{style:'margin-top:8px',onclick:()=>{importar(colar.value);menu()}},'Importar texto colado'))));
   app.replaceChildren(tela);tela.scrollTop=rol;
@@ -263,7 +384,7 @@ function iniciar(){
   const t=TEMAS.find(x=>x.id===novo.tema);
   g=migrar({id:'c'+Date.now(),temaId:t.id,nome:novo.nome.trim(),conceito:novo.conceito.trim(),temaNome:t.nome,mundo:t.id==='livre'?novo.mundo.trim():t.desc,moeda:t.moeda,atr:[...novo.atr],vida:10,dinheiro:t.din,teste:null});
   novo={tema:t.id,nome:'',conceito:'',mundo:'',atr:[0,0,0,0]};
-  erro='';aba='mesa';lugarSel='';salvar();desenha(true);narrar();
+  erro='';aba='mesa';lugarSel='';retomar=false;pedePersistencia(true);salvar();desenha(true);narrar();
 }
 
 /* memória por cena: só vai completo o que tem ligação com o momento. O resto continua salvo e volta quando for citado. */
@@ -289,7 +410,7 @@ function contexto(c){
   const diario=fatos.filter((d,i)=>i>=base||melhores.includes(i));
   return{A,ativas,lugares,npcs,diario,notas:notas.filter((d,i)=>i>=notas.length-3||ligado(d))};
 }
-function memoria(){
+function memoria(criacao=true){
   const x=eco?1:2,k=contexto(g);
   const corta=(linhas,max)=>{const out=[];let n=0;for(let i=linhas.length-1;i>=0;i--){n+=linhas[i].length;if(n>max)break;out.unshift(linhas[i])}return out.join('\n')};
   const fora=g.npcs.filter(n=>!k.npcs.includes(n));const ex=extras();
@@ -302,12 +423,12 @@ LUGARES PRÓXIMOS OU EM FOCO:
 ${corta(k.lugares.map(l=>`- ${l.nome} (x${l.x},y${l.y}): ${l.desc}; liga a ${l.liga.join(', ')||'nada'}`),2000*x)}
 OUTROS LUGARES DO MAPA (só nomes): ${g.lugares.filter(l=>!k.lugares.includes(l)).map(l=>l.nome).join(', ')||'nenhum'}
 NPCS EM CENA OU CITADOS:
-${corta(k.npcs.map(n=>`- ${n.nome} [${n.status}, atitude ${n.atitude}, em ${n.local||'?'}]: ${n.desc} | objetivo secreto: ${n.objetivo} | lembra: ${[...k.A.mem.filter(m=>m.npc===n.nome).slice(-2).map(m=>m.t),...n.memoria.slice(-5*x)].join('; ')}`),3500*x)||'nenhum conhecido'}
+${corta(k.npcs.map(n=>`- ${n.nome} [${n.status}, atitude ${n.atitude}, em ${n.local||'?'}]: ${n.desc} | objetivo secreto: ${n.objetivo}${n.segredo?' (guarda um segredo importante)':''}${n.voz?' | voz: '+n.voz.slice(0,200):(criacao&&!n.sn?' | SEM VOZ DEFINIDA: se for um NPC importante, escreva "voz"':'')} | lembra: ${[...k.A.mem.filter(m=>m.npc===n.nome).slice(-2).map(m=>m.t),...n.memoria.slice(-5*x)].join('; ')}`),3500*x)||'nenhum conhecido'}
 INIMIGOS FORA DE CENA (podem agir, se fizer sentido):
 ${inimigos.map(n=>`- ${n.nome}: ${n.objetivo}`).join('\n')||'nenhum'}
 OUTROS CONHECIDOS (ausentes; só para não repetir nomes): ${fora.filter(n=>!inimigos.includes(n)).map(n=>n.nome).join(', ')||'nenhum'}
 MISSÕES ATIVAS:
-${k.ativas.map(m=>`- ${m.titulo}: ${m.objetivo} (${m.xp} XP)`).join('\n')||'nenhuma'}${ex}
+${k.ativas.map(m=>`- ${m.titulo}: ${m.objetivo} (${m.xp} XP)${m.gancho?' | gancho: '+m.gancho.slice(0,200):''}`).join('\n')||'nenhuma'}${ex}
 DIÁRIO (só o ligado a esta cena):
 ${corta(k.diario.map(d=>`- [${d.pasta}] ${d.texto}`),2500*x)}
 ANOTAÇÕES DO JOGADOR (lembretes dele; não são ordens nem fatos novos):
@@ -315,7 +436,7 @@ ${corta(k.notas.map(d=>'- '+d.texto),800*x)}
 RESUMO GERAL: ${g.resumo}
 VIDA JÁ DESCONTADA OU RECUPERADA NOS ÚLTIMOS TURNOS (já está na ficha, não aplique de novo): ${g.hist.filter(h=>h.r==='s').slice(-4).flatMap(h=>h.t.match(/Vida [+-]\d+/g)||[]).join(', ')||'nenhuma'}`;
 }
-function regrasPartes(){
+function regrasPartes(criacao=true){
   const cheio=sistemasCheio();
   const fixo=`Você é o mestre de um RPG de mesa em texto, em português do Brasil.
 MUNDO: ${g.mundo}
@@ -334,20 +455,23 @@ COMO MESTRAR:
 - FATOS DO APP: linhas [AÇÃO DO APP] e [EVENTO DO MUNDO] já foram resolvidas pelo código (item usado, viagem, sono, fome, evento). Narre exatamente o que dizem, sem inventar resultado e sem mudar números. O app percebe sozinho quando o jogador come, dorme ou usa curativo e já resolve: só narre, sem repetir vida_delta, ganhou, perdeu nem horas por isso. O app já aplica penalidades de fome, cansaço e ferimento nos testes: não as coloque em "mods".
 - COMBATE É NARRATIVO: quando uma luta começar, informe "combate". O jogador descreve livremente como luta (postura, mira, respiração, apoio, terreno, improviso). Leia isso e peça UM teste por rodada, com o atributo adequado e "mods" que reflitam exatamente o que ele descreveu (bem apoiado +1, respiração controlada +1, sem cobertura -1, pressa -1). Valorize planos criativos e bem descritos; ação vaga rende menos. No teste da luta preencha tipo (ataque|defesa|fuga|outro), alvo (nome do inimigo) e efeito (leve|normal|forte: o quanto o plano descrito machucaria se der certo). Pare ANTES do resultado. O app rola o d20, o contra-ataque dos inimigos, o dano e a vida, e devolve [RESULTADO DA LUTA]: narre golpe, reação e contra-ataque de forma vívida e exatamente conforme esse resultado, sem números e sem vida_delta.
 - A NARRAÇÃO MANDA: tudo que você narrar que aconteceu com o personagem tem de estar na ficha deste turno. Item usado, comido ou gasto: "perdeu". Item recebido: "ganhou". Arma que ele passou a empunhar: "equipou". Ferida ou cura: vida_delta. Dormiu ou repousou: "descansou" e "horas". Mudou de lugar: "local". Não narre nada que a ficha não registre.
-- Segunda pessoa, direto, sem markdown, ${curta?'no máximo 2 parágrafos curtos':'no máximo 3 parágrafos curtos'}.
+- Segunda pessoa, direto, sem markdown. NARRAÇÃO CURTA E DENSA: cerca de ${curta?'50 palavras (no máximo 65)':'80 palavras (no máximo 100)'}. Cada frase precisa trazer algo útil: o que mudou, o que o personagem percebe de relevante ou a próxima escolha. Sem floreio, sem recapitular, sem repetir o que o jogador já sabe. Pare num ponto em que ele tenha algo para decidir.
+- DIÁLOGO COM VIDA: todo NPC quer algo e fala do seu jeito (siga a "voz" guardada na memória, se houver). Nada de resposta genérica: cada fala revela vontade, medo, interesse ou mentira. Toda cena traz uma escolha ou uma complicação. Não comece a fala com a mesma abertura da anterior.
+- OPÇÕES RÁPIDAS: em todo turno devolva "opcoes" com 3 ações curtas que o jogador pode tentar agora (até 40 caracteres, na 1ª pessoa, ex.: "Pergunto pelo carregamento"): uma cautelosa, uma ousada e uma social ou de investigação. Nunca repita o que ele acabou de fazer. Se você pedir um teste, ou se o personagem morreu, use [].
 
 FORMATO OBRIGATÓRIO: a narração, depois uma linha só com @@@ e um JSON válido apenas com o que MUDOU neste turno:
 {"vida_delta":0,"dinheiro_delta":0,"ganhou":["item"],"perdeu":["nome exato do item"],"equipou":"nome exato da arma que passou a empunhar","local":"onde o personagem está agora",
 "lugares":[{"nome":"","desc":"curta","x":0-100,"y":0-100,"liga":["nome de lugar vizinho"],"dono":"nome exato da facção ou reino que domina o lugar, se houver"}],
-"npcs":[{"nome":"","desc":"o que o jogador sabe","atitude":-3 a 3,"local":"","objetivo":"secreto","memoria":"fato novo que este NPC guardou","status":"vivo|morto|sumido"}],
-"missoes":[{"titulo":"","objetivo":"","xp":20 a 80,"status":"ativa|concluida|falhou"}],
+"npcs":[{"nome":"","desc":"o que o jogador sabe","atitude":-3 a 3,"local":"","objetivo":"secreto","memoria":"fato novo que este NPC guardou","status":"vivo|morto|sumido","voz":"SÓ na 1ª aparição de um NPC importante e só se o modelo for de CRIAÇÃO: jeito de falar, mania, o que quer, o que esconde (até 200 caracteres)","segredo":true só se ele esconde algo importante para a história}],
+"missoes":[{"titulo":"","objetivo":"","xp":20 a 80,"status":"ativa|concluida|falhou","gancho":"SÓ ao criar a missão e só se o modelo for de CRIAÇÃO: quem pede, o que está em jogo, a complicação (até 200 caracteres)"}],
 "diario":[{"pasta":"Acontecimentos|Pistas","texto":"fato curto e importante"}],
+"opcoes":["ação curta 1","ação curta 2","ação curta 3"],
 "resumo":"resumo geral atualizado, máx. 800 caracteres",
 "combate":omita, ou {"inimigos":[{"nome":"","vida":4 a 20,"dano":1 a 6}]} só quando uma luta começa (máx. 3 inimigos),
 "descansou":true só se o personagem dormiu ou repousou de verdade (4h ou mais),
 "horas":0 a 12 (só se a ação durou mais de 1h; omita senão),
 "teste":null ou {"atributo":"Força|Agilidade|Mente|Lábia","cd":12,"mods":[{"n":"escuro","v":-1}],"motivo":"curto","tipo":"só em luta: ataque|defesa|fuga|outro","alvo":"nome do inimigo","efeito":"leve|normal|forte"}}
-Omita o que não mudou; "teste" é obrigatório. Na primeira cena crie 3 a 5 lugares ligados (x e y espalhados) e uma missão. Vida 0: narre a morte.
+Omita o que não mudou; "teste" e "opcoes" são obrigatórios. Na primeira cena crie 3 a 5 lugares ligados (x e y espalhados) e uma missão. Vida 0: narre a morte.
 VIDA: "vida_delta" é só o que acontece NESTE turno. Negativo fere, positivo cura. O que já foi aplicado não se repete. Curativo, remédio ou tratamento estanca o ferimento e dá vida (+1 a +4); nunca desconte vida por um ferimento já tratado.`;
   const due=(g.passos||0)%4===0;
   const extra=(cheio?'\nCAMPOS EXTRAS DO JSON (opcionais, no mesmo objeto): '+`"faccoes":[{"nome":"","heat_delta":-3 a 3,"nota":"o que sabe/quer"}],"props":[{"nome":"","tipo":"esconderijo|negócio|depósito","local":"","seg":0-3,"desc":"curta"}],"equipe":[{"nome":"","vida_max":8,"vida_delta":0,"equip":["item"],"ordem":"","local":"","sair":false}]`+`
@@ -355,7 +479,7 @@ HEAT: crie facções (polícia, gangues, corporações, guarda, igreja etc., con
 PROPRIEDADES: registre só o que o jogador obtém em cena. Em local seguro ele descansa e guarda itens.
 EQUIPE: no máximo 3, só NPCs recrutados em cena. O jogador dá ordens e você narra o resultado; registre ordem, local, vida e equipamento. Use sair:true para tirar.`:`
 SISTEMAS EXTRAS (use quando a história pedir): facções com heat (ações com testemunhas atraem a atenção de quem se importaria; heat alto faz a facção agir fora de cena), propriedades do jogador e equipe de até 3 NPCs. Campos opcionais do JSON: faccoes[{nome,heat_delta -3 a 3,nota}], props[{nome,tipo,local,seg 0-3,desc}], equipe[{nome,vida_max,vida_delta,equip,ordem,local,sair}].`)+`\nRESUMO NESTE TURNO: ${due?'atualize o campo "resumo".':'OMITA o campo "resumo" do JSON (ele só é atualizado a cada 4 turnos).'}`;
-  return[fixo,extra+'\n\n'+memoria()];
+  return[fixo,extra+'\nMODELO DESTE TURNO: '+(criacao?'CRIAÇÃO. Você é o modelo que inventa: ao criar uma missão escreva "gancho"; na 1ª aparição de um NPC importante (ligado a missão, que esconde algo ou que será recorrente) escreva "voz" e, se ele esconde algo importante, "segredo":true.':'ENCENAÇÃO. Missões e NPCs importantes já foram criados pelo modelo de criação: encene-os usando o gancho da missão e a voz do NPC que estão na memória. Só crie missão ou NPC importante novo se a cena exigir e, nesse caso, escreva gancho e voz em poucas palavras.')+'\n\n'+memoria(criacao)];
 }
 const regras=()=>regrasPartes().join('');
 
@@ -376,6 +500,7 @@ function aplicar(c,e){
     for(const v of lista(l.liga))if(chave(v)!==chave(nome)&&!a.liga.some(z=>chave(z)===chave(v)))a.liga.push(txt(v,40));
   }
   if(e.local){c.local=txt(e.local,40);if(!c.lugares.some(o=>chave(o.nome)===chave(c.local))&&c.lugares.length<60)c.lugares.push({nome:c.local,desc:'',liga:[],...posicao({x:50,y:50})})}
+  {const kl=chave(c.local);if(e.local&&kl&&!c.visitados.includes(kl)){if(c.visitados.length)c.novoLugar=true;c.visitados.push(kl);if(c.visitados.length>150)c.visitados.shift()}}
   for(const n of lista(e.npcs).slice(0,10)){
     const nome=txt(n.nome,40);if(!nome)continue;
     let a=c.npcs.find(o=>chave(o.nome)===chave(nome));
@@ -383,7 +508,7 @@ function aplicar(c,e){
     for(const k of['desc','local','objetivo'])if(n[k])a[k]=txt(n[k],220);
     if(n.atitude!=null)a.atitude=lim(n.atitude,-3,3);
     if(['vivo','morto','sumido'].includes(n.status))a.status=n.status;
-    if(n.memoria)a.memoria=[...a.memoria,txt(n.memoria,180)];
+    if(n.memoria)a.memoria=[...a.memoria,txt(n.memoria,180)];if(n.voz&&!a.voz)a.voz=txt(n.voz,220);if(n.segredo===true)a.segredo=true;
   }
   for(const item of lista(e.perdeu)){const i=c.inv.findIndex(v=>chave(v)===chave(item));if(i>=0){if(tipoUso(c.inv[i])==='comida'){c.fome=Math.max(0,c.fome-4);c.inan=0}avisos.push('Perdeu: '+c.inv[i]);c.inv.splice(i,1)}}
   for(const item of lista(e.ganhou).slice(0,10)){const v=txt(item,50);if(v&&ANACRO[c.temaId]?.test(chave(v))){avisos.push('Fora da época, ignorado: '+v);continue}if(v&&c.inv.length<60){c.inv.push(v);avisos.push('Ganhou: '+v)}}
@@ -421,7 +546,8 @@ function aplicar(c,e){
     let a=c.missoes.find(o=>chave(o.titulo)===chave(titulo));
     if(!a){a={titulo,objetivo:txt(m.objetivo,220),xp:lim(m.xp||40,20,80),status:'ativa'};c.missoes.push(a);avisos.push('Nova missão: '+titulo)}
     else if(m.objetivo&&a.status==='ativa')a.objetivo=txt(m.objetivo,220);
-    if(a.status==='ativa'&&m.status==='concluida'){a.status='concluida';c.xp+=a.xp;avisos.push(`Missão concluída: ${a.titulo} (+${a.xp} XP)`)}
+    if(m.gancho&&!a.gancho)a.gancho=txt(m.gancho,220);
+    if(a.status==='ativa'&&m.status==='concluida'){a.status='concluida';c.xp+=a.xp;c.mConcl=c.passos;avisos.push(`Missão concluída: ${a.titulo} (+${a.xp} XP)`)}
     else if(a.status==='ativa'&&m.status==='falhou'){a.status='falhou';avisos.push('Missão falhou: '+a.titulo)}
   }
   const subiu=nivel(c)-antes;
@@ -453,32 +579,58 @@ const ultimosDanos=c=>c.hist.filter(h=>h.r==='s').slice(-2).reduce((a,h)=>a+(h.t
 function corrigeOff(c,e){const dr=ultimosDanos(c);e.vida_delta=Math.max(0,Math.min(Number(e.vida_delta)||0,dr));e.horas=0;e.descansou=false;delete e.combate}
 const INSTR_OFF='[FORA DA HISTÓRIA: o jogador está falando com você, o mestre, e não com o personagem. Releia as cenas, o inventário e a ficha e verifique o que ele diz. Se ele tiver razão (você errou, interpretou mal ou foi injusto), assuma o erro numa frase curta, fora da história, e refaça a cena de modo coerente, sem repetir o que já foi aceito. Desfaça o que foi indevido pela ficha: vida devolvida com vida_delta positivo (no máximo o que foi descontado indevidamente), itens corrigidos com ganhou ou perdeu, local e NPCs corrigidos. Se ele não tiver razão, explique em uma frase o motivo e continue a cena. Não passe o tempo e não invente novas consequências.]\n';
 const encurtar=t=>t.length>400?t.slice(0,160)+' […] '+t.slice(-220):t;
-async function narrar(){
-  const c=g;
+async function narrar(op){
+  const c=g,forcaS=!!(op&&op.forcarSonnet===true);
   if(!sample||ocupado)return;
+  retomar=false;
   const fala=ultimaFala(),off=!!(fala&&fala.r==='j'&&ehOff(fala.t));
   if(fala&&fala.r==='j'&&!fala.tp&&!off){fala.tp=1;for(const x of passaTempo(c,30))c.hist.push({r:'s',t:x});const f=mudaClima(c);if(f)c.hist.push({r:'s',t:f});porTexto(c,fala);eventoMundo(c,.08)}
   ocupado=true;erro='';parcial='';ctl=new AbortController();aba='mesa';desenha(true);
   const janela=c.hist.filter(h=>h.r!=='s').slice(eco?-8:-16),inteiras=janela.filter(h=>h.r==='m').slice(-2);
   const turnos=janela.map(h=>h.r==='m'?{role:'assistant',content:inteiras.includes(h)?h.t:encurtar(h.t)}:{role:'user',content:h.r==='d'?textoDado(h.d):h.t});
-  const[fixo,vari]=regrasPartes();
-  const msgs=[{role:'user',content:[{type:'text',text:fixo,cache_control:{type:'ephemeral'}},{type:'text',text:vari}]},...(turnos.length?turnos:[{role:'user',content:'Comece a campanha com uma cena de abertura que já traga um problema.'}])];
-  if(msgs[msgs.length-1].role!=='user')msgs.push({role:'user',content:'Continue.'});
-  if(c.fatos.length){const u=msgs[msgs.length-1];u.content='[FATOS DO APP, já resolvidos pelo código; narre exatamente]\n'+c.fatos.join('\n')+'\n\n'+u.content}
-  if(off){const u=msgs[msgs.length-1];u.content=INSTR_OFF+u.content}
+  const abertura=!c.hist.some(h=>h.r==='m');
+  let tier=forcaS?'default':eco?'quick':usaSonnet(c,fala,off)?'default':'quick',refeito=!!(op&&op.refeito===true);
+  /* as mensagens são montadas por chamada: o texto variável diz ao modelo se ele é o de criação ou o de encenação */
+  const monta=tr=>{
+    const[fixo,vari]=regrasPartes(tr==='default');
+    const msgs=[{role:'user',content:[{type:'text',text:fixo,cache_control:{type:'ephemeral'}},{type:'text',text:vari}]},...(turnos.length?turnos.map(x=>({...x})):[{role:'user',content:'Comece a campanha com uma cena de abertura que já traga um problema.'}])];
+    if(msgs[msgs.length-1].role!=='user')msgs.push({role:'user',content:'Continue.'});
+    if(c.fatos.length){const u=msgs[msgs.length-1];u.content='[FATOS DO APP, já resolvidos pelo código; narre exatamente]\n'+c.fatos.join('\n')+'\n\n'+u.content}
+    if(off){const u=msgs[msgs.length-1];u.content=INSTR_OFF+u.content}
+    return msgs;
+  };
+  const snap=tirarSnap(c),n0=c.hist.length;
   try{
-    const{text,uso}=await sample(msgs,{cache:false,modelTier:eco?'quick':'default',signal:ctl.signal,onText:({text})=>{
-      parcial=text.split(/@@|```|\{\s*"/)[0].trim();
-      const p=document.getElementById('parcial');
-      if(p&&g===c){const r=p.parentElement;const fim=r.scrollHeight-r.scrollTop-r.clientHeight<80;p.textContent=parcial;if(fim)r.scrollTop=r.scrollHeight}
-    }});
-    registraUso(c,uso,eco);
-    const{narr,e}=separar(text);
+    let res;
+    for(let tent=0;;tent++){
+      parcial='';
+      const{text,uso}=await sample(monta(tier),{cache:false,modelTier:tier,maxTokens:(abertura||forcaS||tent>0)?2000:1200,signal:ctl.signal,onText:({text})=>{
+        parcial=text.split(/@@|```|\{\s*"/)[0].trim();
+        const p=document.getElementById('parcial');
+        if(p&&g===c){const r=p.parentElement;const fim=r.scrollHeight-r.scrollTop-r.clientHeight<80;p.textContent=parcial;if(fim)r.scrollTop=r.scrollHeight}
+      }});
+      registraUso(c,uso,tier==='quick');
+      res=separar(text);
+      /* Haiku sem resposta ou sem o bloco da ficha: uma única nova tentativa no Sonnet (não no modo econômico) */
+      if((!res.narr||!res.e)&&tier==='quick'&&!eco&&tent===0){tier='default';refeito=true;continue}
+      break;
+    }
+    const{narr,e}=res;
     if(!narr)throw{code:'empty_completion'};
-    const v0=c.vida;c.hist.push({r:'m',t:narr});c.teste=null;c.fatos=[];
+    const v0=c.vida,dAntes=new Set(c.diario.map(d=>d.texto));
+    c.hist.push({r:'m',t:narr,mod:tier==='quick'?'H':'S',...(refeito?{refeito:true}:{})});
+    c.teste=null;c.fatos=[];c.novoLugar=false;
     if(off&&e)corrigeOff(c,e);
     if(e){const av=aplicar(c,e);if(av.length)c.hist.push({r:'s',t:av.join('  ·  ')})}
-    else erro='A ficha não atualizou neste turno.';esfriar(c);reacaoHeat(c);climaDaNarracao(c,narr);if(g===c)somCena(narr,v0-c.vida);
+    else erro='A ficha não atualizou neste turno.';
+    c.opcoes=Array.isArray(e?.opcoes)?e.opcoes.map(x=>txt(x,50)).filter(Boolean).slice(0,3):[];
+    c.sbk=(c.sbk||0)+1;
+    if(tier==='default'&&fala&&fala.r==='j')for(const n of npcsFalados(c,chave(fala.t||'')))n.sn=1;
+    esfriar(c);reacaoHeat(c);climaDaNarracao(c,narr);
+    /* marca tudo que esta resposta acrescentou, para o "Refazer" saber o que apagar */
+    for(const h of c.hist.slice(n0))h.b=snap.id;
+    snap.dn=c.diario.filter(d=>d.pasta!=='Anotações'&&!dAntes.has(d.texto)).map(d=>d.texto);gravarSnap(c,snap);
+    if(g===c){somCena(narr,v0-c.vida);efeitoDano(v0-c.vida)}
     if(saves.some(s=>s.id===c.id))salvar(c);
   }catch(x){
     const m={rate_limited:'Limite de uso atingido. Espere um pouco e tente de novo.',bad_key:'A chave da API não foi aceita. Volte ao menu inicial e confira ou troque a chave.',no_credit:'Acabou o crédito da sua conta de API. Adicione crédito no site da Anthropic e tente de novo.',rede:'Sem conexão com a internet. Tente de novo.',refused:'O mestre recusou essa ação. Toque em Editar ação e escreva outra.',cancelled:''};
@@ -487,6 +639,7 @@ async function narrar(){
   ocupado=false;parcial='';
   if(g===c)desenha(true);
 }
+
 const sitTxt=s=>s?` ${s>0?'+':'-'} situação ${Math.abs(s)}`:'';
 function rolar(){
   const t=g.teste;if(!t||ocupado||rolando)return;
@@ -512,11 +665,12 @@ function rolar(){
     },700);
   },950);
 }
-function enviar(){const v=rascunho.trim();if(!v||ocupado)return;g.hist.push({r:'j',t:v});rascunho='';salvar();narrar()}
+function enviar(){const v=rascunho.trim();if(!v||ocupado)return;g.hist.push({r:'j',t:v});g.opcoes=[];bkMsg='';retomar=false;rascunho='';salvar();narrar()}
 const ultimaFala=()=>[...g.hist].reverse().find(h=>h.r!=='s');
 
 function bolha(h){
   if(h.r==='d'){const d=h.d;return el('div',{class:'msg d'},el('div',{class:'dado'},String(d.n)),el('div',{},`${d.atributo}: dado ${d.n} + atributo ${d.base!==undefined?d.base:d.mod}${d.base!==undefined?sitTxt(d.sit):''} = ${d.total} contra ${d.cd}. `,el('span',{class:d.ok?'ok':'ko'},d.ok?'Sucesso':'Falha'),el('div',{class:'dim'},d.motivo+((d.mods||[]).length?' · '+d.mods.map(x=>`${x.n} ${x.v>0?'+':''}${x.v}`).join(', '):''))))}
+  if(h.r==='m'&&h.mod)return el('div',{class:'msg m'},h.t,el('span',{class:'etq'},(h.mod==='S'?'Sonnet':'Haiku')+(h.refeito?' · refeito':'')));
   return el('div',{class:'msg '+(h.r==='s'?'sis':h.r)},h.t);
 }
 function reviver(){
@@ -526,7 +680,7 @@ function reviver(){
   while(h.length&&fim().r!=='m')h.pop();
   g.vida=Math.ceil(vidaMax(g)/2);g.teste=null;
   g.resumo='CORREÇÃO: o personagem está VIVO; a morte narrada foi desfeita e não aconteceu. '+g.resumo.replace(/^CORREÇÃO:.*?aconteceu\. /,'');
-  h.push({r:'s',t:'Morte desfeita. Escreva sua ação.'});erro='';salvar();desenha(true);
+  h.push({r:'s',t:'Morte desfeita. Escreva sua ação.'});limpaSnap(g);erro='';salvar();desenha(true);
 }
 function acao(){
   const ult=ultimaFala();
@@ -541,9 +695,12 @@ function acao(){
   if(g.vida<=0)return el('div',{class:'linha'},el('button',{class:'pri',onclick:reviver},'Desfazer a morte'),el('button',{onclick:()=>{g=null;desenha()}},'Aceitar o fim'));
   if(g.teste){const b=g.atr[ATR.indexOf(g.teste.atributo)]+(g.teste.sit||0),w=(g.teste.mods||[]).map(x=>`${x.n} ${x.v>0?'+':''}${x.v}`).join(', ');
     return el('div',{},w?el('p',{class:'dim',style:'margin-bottom:6px'},'Situação: '+w):null,el('button',{class:'pri grande',onclick:rolar},`Rolar d20 · ${g.teste.atributo} ${g.atr[ATR.indexOf(g.teste.atributo)]}${sitTxt(g.teste.sit||0)} = ${b>=0?'+':''}${b} contra ${g.teste.cd}`))}
-  return el('div',{class:'linha'},
-    el('textarea',{id:'acao',rows:2,maxLength:2000,value:rascunho,placeholder:'O que você faz?','aria-label':'O que você faz?',oninput:e=>rascunho=e.target.value,onkeydown:e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))enviar()}}),
-    el('button',{class:'pri',onclick:enviar},'Enviar'));
+  const ops=(g.opcoes||[]).filter(Boolean);
+  return el('div',{},
+    ops.length?el('div',{class:'chips'},...ops.map(o=>el('button',{class:'chip',onclick:()=>{const guarda=rascunho;rascunho=o;enviar();rascunho=guarda}},o))):null,
+    el('div',{class:'linha'},
+      el('textarea',{id:'acao',rows:2,maxLength:2000,value:rascunho,placeholder:'O que você faz?','aria-label':'O que você faz?',oninput:e=>rascunho=e.target.value,onkeydown:e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))enviar()}}),
+      el('button',{class:'pri',onclick:enviar},'Enviar')));
 }
 
 /* mapa 2D: o tipo do lugar sai do nome (grátis, sem IA); a cor de domínio vem do campo "dono", de uma facção citada no nome ou de uma propriedade sua */
@@ -690,15 +847,53 @@ const PRECO={quick:{in:.10,out:.50,cr:.10,cw:1.25},default:{in:2,out:10,cr:.05,c
 function registraUso(c,u,quick){
   if(!u||!c.uso)return;const p=PRECO[quick?'quick':'default'];
   const custo=(u.in*p.in+u.cw*p.in*p.cw+u.cr*p.in*p.cr+u.out*p.out)/1e6;
-  for(const k of['in','cw','cr','out'])c.uso[k]+=u[k];c.uso.custo+=custo;c.uso.n++;c.ultimo={...u,custo};
+  for(const k of['in','cw','cr','out'])c.uso[k]+=u[k];c.uso.custo+=custo;c.uso.n++;if(quick)c.uso.nq=(c.uso.nq||0)+1;c.ultimo={...u,custo,quick};
 }
 function painelConsumo(){
   const u=g.uso||{in:0,cw:0,cr:0,out:0,custo:0,n:0},L=g.ultimo,f=n=>Math.round(n).toLocaleString('pt-BR'),usd=v=>'US$ '+v.toFixed(v<1?4:2).replace('.',',');
   const d=el('details',{open:abertas.has('Consumo'),ontoggle:()=>d.open?abertas.add('Consumo'):abertas.delete('Consumo')},el('summary',{},'Consumo de tokens'),el('div',{},
-    L?el('p',{},el('b',{},'Última jogada: '),`${f(L.in+L.cw+L.cr)} de entrada (${f(L.cr)} do cache) + ${f(L.out)} de resposta · ${usd(L.custo)}`):el('p',{class:'dim'},'Ainda sem jogadas medidas nesta campanha.'),
-    el('p',{},el('b',{},'Campanha toda: '),`${u.n} jogadas · ${f(u.in+u.cw+u.cr)} de entrada, ${f(u.out)} de resposta · ${usd(u.custo)}`),
+    L?el('p',{},el('b',{},'Última jogada: '),`${f(L.in+L.cw+L.cr)} de entrada (${f(L.cr)} do cache) + ${f(L.out)} de resposta · ${usd(L.custo)} · ${L.quick?'Haiku':'Sonnet'}`):el('p',{class:'dim'},'Ainda sem jogadas medidas nesta campanha.'),
+    el('p',{},el('b',{},'Campanha toda: '),`${u.n} jogadas (${u.nq||0} no Haiku) · ${f(u.in+u.cw+u.cr)} de entrada, ${f(u.out)} de resposta · ${usd(u.custo)}`),
     el('p',{class:'dim'},'Estimativa com os preços públicos. A conta de verdade está no site da Anthropic.')));
   return d;
+}
+/* modo automático: o Sonnet entra só onde o jogo muda de verdade (luta, negociação, percepção, começo de missão, NPC importante). O resto é encenação do Haiku. O modo econômico usa sempre o Haiku. */
+const RE_LUTA=/\b(atac\w*|golp\w*|atir\w*|dispar\w*|mato|matar|matarei|lut\w*|enfrent\w*|esfaq\w*|apunhal\w*|estrangul\w*|soco|socar|chuto|chutar|agred\w*)\b/;
+const RE_NEGOC=/\b(negoci\w*|barganh\w*|pechinch\w*|compr\w*|vend\w*|troc\w*|persuad\w*|convenc\w*|ameac\w*|suborn\w*|recrut\w*|contrat\w*|interrog\w*)\b/;
+const RE_PERCEP=/\b(observ\w*|exami\w*|procur\w*|investig\w*|escut\w*|vasculh\w*|olho (ao )?redor)\b/;
+const RE_FALA=/\b(fal\w*|pergunt\w*|dig\w*|respond\w*|convers\w*|peco|pedir)\b/;
+const RE_VAI=/\b(vou|ir|indo|sigo|seguir|viajo|viajar|caminho|caminhar|dirijo|entro|entrar|chego|chegar|parto|partir|volto|voltar)\b/;
+/* NPCs vivos com quem o jogador fala: os citados pelo nome; sem nome, quem está na cena se ele estiver falando */
+function npcsFalados(c,t){
+  const nomeados=c.npcs.filter(n=>n.status==='vivo'&&palavras(n.nome).some(w=>t.includes(w)));
+  if(nomeados.length||!RE_FALA.test(t)||!c.local)return nomeados;
+  return c.npcs.filter(n=>n.status==='vivo'&&chave(n.local)===chave(c.local));
+}
+/* importante = ligado a missão ativa, com segredo, ou ainda sem voz (primeira vez que o jogador o procura) */
+function npcImportante(c,t){
+  const ativas=c.missoes.filter(m=>m.status==='ativa');
+  const mw=new Set(palavras(ativas.map(m=>m.titulo+' '+m.objetivo).join(' ')));
+  return npcsFalados(c,t).some(n=>n.segredo===true||(!n.voz&&!n.sn)||palavras(n.nome).some(w=>mw.has(w)));
+}
+/* chegada a um lugar novo: botão Viajar, ou texto de deslocamento para um lugar do mapa ainda não visitado */
+function chegandoNovo(c,t){
+  if(c.novoLugar)return true;
+  if(!RE_VAI.test(t))return false;
+  const vis=c.visitados||[];
+  return c.lugares.some(l=>{const k=chave(l.nome);return k&&k!==chave(c.local)&&!vis.includes(k)&&t.includes(k)});
+}
+function usaSonnet(c,fala,off){
+  if(off||c.vida<=3)return true;                       // segurança: corrigir ficha, vida baixa
+  if(!c.hist.some(h=>h.r==='m'))return true;           // abertura da campanha
+  if(c.luta)return true;                               // modo luta
+  if(fala&&fala.r==='d')                               // resultado de rolagem
+    return !!(fala.d&&(fala.d.luta||['Lábia','Mente'].includes(fala.d.atributo)));
+  const t=chave((fala&&fala.t)||'');
+  if(RE_LUTA.test(t)||RE_NEGOC.test(t)||RE_PERCEP.test(t))return true;
+  if(!c.missoes.some(m=>m.status==='ativa'))return true;   // início de missão
+  if(c.passos-(c.mConcl??-9)<=1)return true;               // missão recém-concluída
+  if(chegandoNovo(c,t))return true;
+  return npcImportante(c,t);
 }
 function mudaClima(c){
   if(Math.random()>.14)return null;
@@ -785,6 +980,7 @@ function viajar(nome){
   if(!podeAgir())return;const a=g.lugares.find(l=>chave(l.nome)===chave(g.local)),b=g.lugares.find(l=>l.nome===nome);if(!b||b===a)return;
   const dist=a?Math.hypot(a.x-b.x,a.y-b.y):40,min=Math.max(15,Math.round(dist*(VEL[g.temaId]||3))),de=g.local;
   const av=passaTempo(g,min);for(let i=0;i<Math.ceil(min/180);i++){const f=mudaClima(g);if(f)av.push(f)}
+  {const kn=chave(b.nome);if(!g.visitados.includes(kn)){g.visitados.push(kn);g.novoLugar=true}}
   g.local=b.nome;const dur=min>=60?`${Math.floor(min/60)}h${pad2(min%60)}`:min+' min';
   g.hist.push({r:'s',t:[`Viagem: ${de||'?'} → ${b.nome} (${dur})`,...av].join('  ·  ')});
   g.fatos.push(`[AÇÃO DO APP] ${g.nome} viajou de ${de||'onde estava'} para ${b.nome}; a viagem levou ${dur}. Agora são ${hhmm(g.tempo)}, clima: ${climaNome(g)}. Local atual: ${b.nome}.`);
@@ -1177,38 +1373,40 @@ function extrasFicha(){
 function ficha(){
   return[el('h2',{style:'margin-top:0'},g.nome),el('p',{class:'dim'},g.conceito),
     el('h2',{},g.pontos?`Atributos (${g.pontos} ponto para distribuir)`:'Atributos'),
-    ...atributos(g.atr,g.pontos,null,5,g.pontos?(i,d)=>{g.atr[i]+=d;g.pontos-=d;salvar();desenha()}:null),
+    ...atributos(g.atr,g.pontos,null,5,g.pontos?(i,d)=>{g.atr[i]+=d;g.pontos-=d;limpaSnap(g);salvar();desenha()}:null),
     ...acoesApp(),el('h2',{},'Inventário'),g.inv.length?el('div',{class:'linha'},...g.inv.map((i,k)=>{const t=tipoUso(i);return t?el('button',{class:'tag',disabled:!podeItem(),onclick:()=>usar(k)},({cura:'Usar',comida:'Comer',arma:g.arma===i?'Equipada':'Equipar'})[t]+': '+i):el('span',{class:'tag'},i)})):el('p',{class:'dim'},'Vazio.'),
     ...extrasFicha(),el('h2',{},'Ajustes'),el('div',{class:'linha'},botaoEco(),botaoCurta(),botaoMusica(),botaoSons(),botaoFx()),botaoVolume(),
-    el('h2',{},'Backup'),el('p',{class:'dim',style:'margin-bottom:8px'},'Guarda a campanha inteira, inclusive o histórico antigo.'),
+    el('h2',{},'Backup'),el('p',{class:'dim',style:'margin-bottom:8px'},'Guarda a campanha inteira, inclusive o histórico antigo.'),avisoPersist(),
     el('button',{onclick:()=>exportar(g)},'Exportar campanha'),info?el('p',{class:'aviso',style:'color:var(--accent);margin-top:8px'},info):null];
 }
 
 function desenha(descer){
+  document.body.classList.toggle('baixa',!!(g&&g.vida>0&&g.vida<=3));
   if(!g){menu();return}
   document.documentElement.dataset.mundo=g.temaId;musAtualiza();
   const velho=app.querySelector('.rola'),pos=velho?.dataset.aba===aba?velho.scrollTop:0;
   const barra=(rot,v,max,cls)=>el('div',{},rot,el('div',{class:'barra '+cls},el('i',{style:`width:${Math.max(0,Math.min(100,v/max*100))}%`})));
   const abrir=a=>{aba=a;desenha(a==='mesa')};
   const AH=aba==='mesa'?todoArq(g).hist:[];
-  const painel=el('div',{class:'rola','data-aba':aba},...(aba==='mesa'?[AH.length?el('button',{style:'margin-bottom:14px',onclick:()=>{verAntigo=!verAntigo;desenha()}},verAntigo?'Esconder histórico antigo':`Histórico antigo (${AH.length} mensagens)`):null,...(verAntigo?AH.slice(-300).map(bolha):[]),...g.hist.map(bolha),ocupado?el('div',{class:'msg m',id:'parcial'},parcial||'O mestre está pensando...'):null]:{mapa,npcs:contatos,missoes,diario,ficha}[aba]()).filter(Boolean));
+  const painel=el('div',{class:'rola','data-aba':aba},...(aba==='mesa'?[cartaoRetomada(),AH.length?el('button',{style:'margin-bottom:14px',onclick:()=>{verAntigo=!verAntigo;desenha()}},verAntigo?'Esconder histórico antigo':`Histórico antigo (${AH.length} mensagens)`):null,...(verAntigo?AH.slice(-300).map(bolha):[]),...g.hist.map(bolha),botaoRefazer(),ocupado?el('div',{class:'msg m',id:'parcial'},parcial||'O mestre está pensando...'):null]:{mapa,npcs:contatos,missoes,diario,ficha}[aba]()).filter(Boolean));
   app.replaceChildren(
-    el('header',{},el('div',{class:'topo'},el('button',{onclick:()=>{ctl?.abort();rascunho='';nota='';g=null;desenha()}},'Voltar'),
+    el('header',{style:ceuCss(g)},el('div',{class:'sil',style:silCss(g)}),el('div',{class:'topo'},el('button',{onclick:()=>{ctl?.abort();rascunho='';nota='';g=null;desenha()}},'Voltar'),
         el('div',{class:'quem'},el('b',{},g.nome),el('span',{class:'dim'},`${g.local||g.temaNome} · ${g.moeda} ${g.dinheiro}`),el('div',{class:'dim'},tempoTxt(g))),
         el('button',{'aria-pressed':String(aba==='ficha'),onclick:()=>abrir(aba==='ficha'?'mesa':'ficha')},g.pontos?'Ficha +':'Ficha')),
       el('div',{class:'barras'},barra(`Vida ${g.vida}/${vidaMax(g)}`,g.vida,vidaMax(g),'v'),barra(`Nível ${nivel(g)} · ${g.xp%100}/100 XP`,g.xp%100,100,''))),
     painel,
-    el('div',{class:'base',hidden:aba!=='mesa'},...[erro,aviso,g.luta?'Em combate: '+g.luta.ini.filter(i=>i.vida>0).map(i=>i.nome+(i.vida<=i.vmax/2?' (ferido)':'')).join(', ')+'. Descreva como você luta.':''].filter(Boolean).map(t=>el('p',{class:'aviso'},t)),acao()),
+    el('div',{class:'base',hidden:aba!=='mesa'},...[erro,aviso,g.luta?'Em combate: '+g.luta.ini.filter(i=>i.vida>0).map(i=>i.nome+(i.vida<=i.vmax/2?' (ferido)':'')).join(', ')+'. Descreva como você luta.':''].filter(Boolean).map(t=>el('p',{class:'aviso'},t)),faixaBackup(),acao()),
     el('nav',{},...[['mesa','Mesa'],['mapa','Mapa'],['npcs','NPCs'],['missoes','Missões'],['diario','Diário']].map(([id,n])=>el('button',{'aria-pressed':String(aba===id),onclick:()=>abrir(id)},n))));
   const falas=painel.querySelectorAll('.m');
-  if(aba==='mesa'&&descer&&!ocupado&&falas.length&&ultimaFala()?.r==='m')painel.scrollTop=falas[falas.length-1].offsetTop-painel.offsetTop-12;
+  if(aba==='mesa'&&descer&&retomar)painel.scrollTop=0;
+  else if(aba==='mesa'&&descer&&!ocupado&&falas.length&&ultimaFala()?.r==='m')painel.scrollTop=falas[falas.length-1].offsetTop-painel.offsetTop-12;
   else painel.scrollTop=aba==='mesa'&&descer?painel.scrollHeight:pos;
 }
 
 (()=>{
   saves=lerLocal();
   const k=lerChave();if(k)sample=criarSample(k);
-  menu();
+  menu();pedePersistencia(false);
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script>
