@@ -589,7 +589,7 @@ async function narrar(op){
   const janela=c.hist.filter(h=>h.r!=='s').slice(eco?-8:-16),inteiras=janela.filter(h=>h.r==='m').slice(-2);
   const turnos=janela.map(h=>h.r==='m'?{role:'assistant',content:inteiras.includes(h)?h.t:encurtar(h.t)}:{role:'user',content:h.r==='d'?textoDado(h.d):h.t});
   const abertura=!c.hist.some(h=>h.r==='m');
-  let tier=forcaS?'default':eco?'quick':usaSonnet(c,fala,off)?'default':'quick',refeito=!!(op&&op.refeito===true);
+  let why=forcaS?'refeito':eco?'':motivoSonnet(c,fala,off),tier=why?'default':'quick',refeito=!!(op&&op.refeito===true);
   /* as mensagens são montadas por chamada: o texto variável diz ao modelo se ele é o de criação ou o de encenação */
   const monta=tr=>{
     const[fixo,vari]=regrasPartes(tr==='default');
@@ -604,7 +604,7 @@ async function narrar(op){
     let res;
     for(let tent=0;;tent++){
       parcial='';
-      const{text,uso}=await sample(monta(tier),{cache:false,modelTier:tier,maxTokens:(abertura||forcaS||tent>0)?2000:1200,signal:ctl.signal,onText:({text})=>{
+      const{text,uso}=await sample(monta(tier),{cache:false,modelTier:tier,maxTokens:(abertura||forcaS||tent>0||tier==='quick')?2000:1200,signal:ctl.signal,onText:({text})=>{
         parcial=text.split(/@@|```|\{\s*"/)[0].trim();
         const p=document.getElementById('parcial');
         if(p&&g===c){const r=p.parentElement;const fim=r.scrollHeight-r.scrollTop-r.clientHeight<80;p.textContent=parcial;if(fim)r.scrollTop=r.scrollHeight}
@@ -612,13 +612,13 @@ async function narrar(op){
       registraUso(c,uso,tier==='quick');
       res=separar(text);
       /* Haiku sem resposta ou sem o bloco da ficha: uma única nova tentativa no Sonnet (não no modo econômico) */
-      if((!res.narr||!res.e)&&tier==='quick'&&!eco&&tent===0){tier='default';refeito=true;continue}
+      if((!res.narr||!res.e)&&tier==='quick'&&!eco&&tent<2){if(tent===1){tier='default';why='falha do Haiku';refeito=true}continue}
       break;
     }
     const{narr,e}=res;
     if(!narr)throw{code:'empty_completion'};
     const v0=c.vida,dAntes=new Set(c.diario.map(d=>d.texto));
-    c.hist.push({r:'m',t:narr,mod:tier==='quick'?'H':'S',...(refeito?{refeito:true}:{})});
+    c.hist.push({r:'m',t:narr,mod:tier==='quick'?'H':'S',...(tier!=='quick'&&why?{why}:{}),...(refeito?{refeito:true}:{})});
     c.teste=null;c.fatos=[];c.novoLugar=false;
     if(off&&e)corrigeOff(c,e);
     if(e){const av=aplicar(c,e);if(av.length)c.hist.push({r:'s',t:av.join('  ·  ')})}
@@ -670,7 +670,7 @@ const ultimaFala=()=>[...g.hist].reverse().find(h=>h.r!=='s');
 
 function bolha(h){
   if(h.r==='d'){const d=h.d;return el('div',{class:'msg d'},el('div',{class:'dado'},String(d.n)),el('div',{},`${d.atributo}: dado ${d.n} + atributo ${d.base!==undefined?d.base:d.mod}${d.base!==undefined?sitTxt(d.sit):''} = ${d.total} contra ${d.cd}. `,el('span',{class:d.ok?'ok':'ko'},d.ok?'Sucesso':'Falha'),el('div',{class:'dim'},d.motivo+((d.mods||[]).length?' · '+d.mods.map(x=>`${x.n} ${x.v>0?'+':''}${x.v}`).join(', '):''))))}
-  if(h.r==='m'&&h.mod)return el('div',{class:'msg m'},h.t,el('span',{class:'etq'},(h.mod==='S'?'Sonnet':'Haiku')+(h.refeito?' · refeito':'')));
+  if(h.r==='m'&&h.mod)return el('div',{class:'msg m'},h.t,el('span',{class:'etq'},(h.mod==='S'?'Sonnet':'Haiku')+(h.refeito?' · refeito':'')+(h.mod==='S'&&h.why?' · '+h.why:'')));
   return el('div',{class:'msg '+(h.r==='s'?'sis':h.r)},h.t);
 }
 function reviver(){
@@ -882,19 +882,26 @@ function chegandoNovo(c,t){
   const vis=c.visitados||[];
   return c.lugares.some(l=>{const k=chave(l.nome);return k&&k!==chave(c.local)&&!vis.includes(k)&&t.includes(k)});
 }
-function usaSonnet(c,fala,off){
-  if(off||c.vida<=3)return true;                       // segurança: corrigir ficha, vida baixa
-  if(!c.hist.some(h=>h.r==='m'))return true;           // abertura da campanha
-  if(c.luta)return true;                               // modo luta
-  if(fala&&fala.r==='d')                               // resultado de rolagem
-    return !!(fala.d&&(fala.d.luta||['Lábia','Mente'].includes(fala.d.atributo)));
+/* Sonnet com freio: só os casos de segurança (correção, vida baixa, abertura, luta) entram sempre.
+   Os demais (negociação, percepção, missão, lugar novo, NPC importante) só entram se nenhuma das 3 últimas respostas foi do Sonnet. */
+function motivoSonnet(c,fala,off){
+  if(off)return 'correção';
+  if(c.vida<=3)return 'vida baixa';
+  if(!c.hist.some(h=>h.r==='m'))return 'abertura';
+  if(c.luta)return 'luta';
+  if(fala&&fala.r==='d'&&fala.d&&fala.d.luta)return 'luta';
+  if(c.hist.filter(h=>h.r==='m').slice(-3).some(h=>h.mod==='S'))return '';
+  if(fala&&fala.r==='d')return fala.d&&['Lábia','Mente'].includes(fala.d.atributo)?'teste social':'';
   const t=chave((fala&&fala.t)||'');
-  if(RE_LUTA.test(t)||RE_NEGOC.test(t)||RE_PERCEP.test(t))return true;
-  if(!c.missoes.some(m=>m.status==='ativa'))return true;   // início de missão
-  if(c.passos-(c.mConcl??-9)<=1)return true;               // missão recém-concluída
-  if(chegandoNovo(c,t))return true;
-  return npcImportante(c,t);
+  if(RE_LUTA.test(t))return 'ataque';
+  if(RE_NEGOC.test(t))return 'negociação';
+  if(RE_PERCEP.test(t))return 'investigação';
+  if(!c.missoes.some(m=>m.status==='ativa'))return 'sem missão';
+  if(c.passos-(c.mConcl??-9)<=1)return 'missão concluída';
+  if(chegandoNovo(c,t))return 'lugar novo';
+  return npcImportante(c,t)?'NPC importante':'';
 }
+const usaSonnet=(c,fala,off)=>!!motivoSonnet(c,fala,off);
 function mudaClima(c){
   if(Math.random()>.14)return null;
   const L=listaClima(c.temaId).filter(x=>x[0]!==c.clima),tot=L.reduce((a,x)=>a+x[2],0);let r=Math.random()*tot;
