@@ -10,6 +10,7 @@
 :root[data-mundo="cyber"]{--bg:#0b0d17;--panel:#141828;--panel2:#1c2238;--line:#2c3556;--fg:#e6ecff;--dim:#929cc0;--accent:#3fd8e0;--on:#04191b}
 :root[data-mundo="fantasia"]{--bg:#0e1612;--panel:#17231c;--panel2:#1f2f26;--line:#314639;--accent:#b9cf6a;--on:#161c05}
 :root[data-mundo="sobrev"]{--bg:#15110e;--panel:#221a15;--panel2:#2e231b;--line:#453428;--accent:#e58a4b;--on:#210e02}
+:root[data-mundo="rio"]{--bg:#0f1511;--panel:#18211b;--panel2:#202c24;--line:#33443a;--accent:#37b36b;--on:#04180b}
 :root[data-mundo="livre"]{--bg:#120f18;--panel:#1c1825;--panel2:#262033;--line:#3a3150;--accent:#b79cf2;--on:#130a2a}
 html,body{height:100%}
 body{background:var(--bg);color:var(--fg);font:16px/1.5 var(--t)}
@@ -91,6 +92,7 @@ const TEMAS=[
  {id:'cyber',nome:'Cyberpunk',cor:'#3fd8e0',moeda:'¥$',din:300,desc:'Megacidade cyberpunk. O protagonista pega contratos como mercenário; corporações e gangues cobram caro cada erro.'},
  {id:'fantasia',nome:'Fantasia medieval',cor:'#b9cf6a',moeda:'moedas',din:15,desc:'Reino medieval em crise, estradas perigosas, magia rara e temida.'},
  {id:'sobrev',nome:'Sobrevivência',cor:'#e58a4b',moeda:'fichas',din:0,desc:'Mundo pós-colapso. Fome, frio, munição escassa, outros sobreviventes imprevisíveis.'},
+ {id:'rio',nome:'Crime Rio de Janeiro (anos 90)',cor:'#37b36b',moeda:'R$',din:40,desc:'Rio de Janeiro, meados dos anos 90. Morros e favelas, asfalto e Baixada, no início das guerras por território. Facções FICTÍCIAS (invente os nomes; nunca use organizações reais) disputam bocas de fumo e becos; a polícia é violenta e corrupta, a milícia nascente cobra "proteção", o jogo do bicho banca políticos e as comunidades vivem entre duas leis, a do morro e a do asfalto. O protagonista é alguém da comunidade ou do submundo tentando sobreviver e subir sem trair os seus: lealdade, dívida, rumor e respeito decidem tudo. Época: orelhão, pager, rádio, fita cassete; celular é raro e caro; sem internet. Gíria carioca natural, sem caricatura.'},
  {id:'livre',nome:'Meu próprio mundo',cor:'#b79cf2',moeda:'$',din:20,desc:''}
 ];
 const ATR=['Força','Agilidade','Mente','Lábia'];
@@ -193,6 +195,7 @@ function importar(texto){
 /* VISUAL: céu do cabeçalho (hora + clima), silhueta do mundo e feedback de dano. Só CSS/SVG, sem IA. */
 const CEU={madrugada:['#0a1026','#1a2447'],'manhã':['#3b5878','#e0b26a'],tarde:['#3a6b95','#9cc3d9'],entardecer:['#3a2748','#d0703a'],noite:['#070a16','#141c38']};
 const SIL={
+  rio:'M0 34V26h8v-8h10v8h6V14h12v12h8v-6h10v6h14V10h12v16h8v8z',
   mafia:'M0 34V18h10V10h14v8h8V4h16v14h10v-8h12v10h14V12h12v22z',
   cyber:'M0 34V20h8V6h6v14h10V12h12V2h6v10h10v8h14V8h8v26z',
   fantasia:'M0 34 18 12l12 14 14-20 20 28 14-16 18 22v10z',
@@ -711,19 +714,20 @@ function acao(){
 
 /* mapa 2D: o tipo do lugar sai do nome (grátis, sem IA); a cor de domínio vem do campo "dono", de uma facção citada no nome ou de uma propriedade sua */
 const TIPOS=[
+ ['cidade',/\bmorro\b|favela|comunidade|baixada|viela|\blaje\b/],
  ['predio',/arranha|corporat|megacorp|edificio|predio|laborat|fabrica|galpao|\bcorp\b/],
  ['castelo',/castelo|fortaleza|\bforte\b|palacio|cidadela|muralha|reino|torre|trono/],
  ['porto',/\bporto\b|doca|cais|marina|navio|\bilha\b|praia/],
- ['igreja',/igreja|templo|catedral|mosteiro|capela|cemiterio|santuario/],
- ['taverna',/taverna|\bbar\b|\bpub\b|cassino|clube|boate|restaurante|hotel|estalagem|pousada|\bcafe\b/],
+ ['igreja',/igreja|terreiro|templo|catedral|mosteiro|capela|cemiterio|santuario/],
+ ['taverna',/taverna|boteco|botequim|buteco|\bbaile\b|\bbar\b|\bpub\b|cassino|clube|boate|restaurante|hotel|estalagem|pousada|\bcafe\b/],
  ['mina',/\bmina\b|caverna|gruta|cripta|esgoto|tunel|\bmetro\b/],
  ['montanha',/montanha|\bserra\b|\bpico\b|colina|vulcao/],
  ['floresta',/floresta|bosque|\bmata\b|selva|pantano/],
  ['fazenda',/fazenda|sitio|plantacao|rancho|celeiro|moinho/],
  ['loja',/\bloja\b|mercado|\bfeira\b|armazem|oficina|ferreiro|ferraria|\bbanco\b|boticario/],
- ['policia',/delegacia|prisao|cadeia|quartel|\bposto\b|guarda/],
+ ['policia',/delegacia|batalhao|\bdp\b|prisao|cadeia|quartel|\bposto\b|guarda/],
  ['ruinas',/ruina|abrigo|bunker|\bbase\b|acampamento|refugio|escombro/],
- ['casa',/\bcasa\b|apartamento|residencia|mansao|cabana|quarto|\blar\b/],
+ ['casa',/\bcasa\b|barraco|biqueira|boca de fumo|apartamento|residencia|mansao|cabana|quarto|\blar\b/],
  ['cidade',/cidade|\bvila\b|vilarejo|aldeia|povoado|bairro|distrito|centro|metropole|capital|\brua\b|\bbeco\b/]
 ];
 const TIPONOME={predio:'Prédio',castelo:'Fortaleza',porto:'Porto',igreja:'Templo',taverna:'Taverna',mina:'Caverna',montanha:'Montanha',floresta:'Floresta',fazenda:'Fazenda',loja:'Comércio',policia:'Posto de guarda',ruinas:'Ruínas',casa:'Casa',cidade:'Cidade',lugar:'Lugar'};
@@ -807,8 +811,9 @@ function diario(){
       el('div',{class:'linha',style:'margin-top:8px'},el('input',{id:'nota',maxLength:220,placeholder:'Escreva um lembrete','aria-label':'Nova anotação',value:nota,oninput:e=>nota=e.target.value,onkeydown:e=>{if(e.key==='Enter')guardar()}}),el('button',{onclick:guardar},'Guardar')))];
 }
 /* tempo e clima: tudo calculado pelo código; o mestre só recebe uma linha curta (TEMPO E CLIMA) */
-const INICIO={mafia:19*60,cyber:23*60,fantasia:17*60+30,sobrev:7*60,livre:12*60};
+const INICIO={mafia:19*60,cyber:23*60,fantasia:17*60+30,sobrev:7*60,rio:17*60,livre:12*60};
 const CLIMAS={
+  rio:[['limpo','céu limpo',4],['nublado','nublado',3],['chuva','chuva de verão',3],['tempestade','temporal',1.5],['neblina','neblina no morro',1]],
   mafia:[['limpo','céu limpo',4],['nublado','nublado',3],['chuva','chuva',3],['neblina','neblina',1.5],['neve','neve',1.2],['tempestade','temporal',1]],
   cyber:[['smog','smog denso',4],['chuva','chuva ácida',3],['neblina','neblina de neon',2],['tempestade','tempestade elétrica',1],['limpo','céu limpo',1]],
   fantasia:[['limpo','céu limpo',4],['nublado','nublado',3],['chuva','chuva',3],['neblina','neblina',2],['vento','vento forte',1.5],['tempestade','tempestade',1],['neve','neve',1]],
@@ -818,6 +823,7 @@ const CLIMAS={
 const FRASE={limpo:'O tempo abre.',nublado:'O céu fecha.',chuva:'Começa a chover.',tempestade:'Uma tempestade chega.',neblina:'Uma névoa cobre tudo.',neve:'Começa a nevar.',vento:'O vento ganha força.',poeira:'Uma nuvem de poeira se levanta.',smog:'O smog engrossa.'};
 /* itens que não existiriam na época: o código barra mesmo se o mestre errar (mundo livre fica por conta do mestre) */
 const ANACRO={
+  rio:/\b(smartphone|iphone|whatsapp|internet|wifi|drone|tablet|ipad|gps|uber|facebook|instagram|youtube|notebook|laptop|pix)\b/,
   fantasia:/\b(ak ?-?47|pistola|revolver|rifle|fuzil|metralhadora|escopeta|granada|municao|celular|smartphone|computador|laptop|internet|carro|moto|helicoptero|drone|taser|radio|gps|lanterna eletrica)\b/,
   mafia:/\b(ak ?-?47|celular|smartphone|computador|laptop|internet|drone|taser|gps|tablet|ipad)\b/
 };
@@ -928,8 +934,9 @@ function passaTempo(c,min){
 /* MECÂNICAS NO CÓDIGO: o app decide números e consequências; o mestre só narra os fatos (c.fatos) na próxima fala. */
 const USO=[[/\b(municao|balas?|cartuchos?|flechas?|virotes?)\b/,'municao'],[/\b(curativ|bandag|atadur|kit medic|remedio|pocao|erva|medicin|antibi)/,'cura'],[/\b(pao|comida|racao|lata|carne|fruta|sopa|sanduiche|biscoito|queijo|peixe|marmita)/,'comida'],[/\b(espada|faca|adaga|machado|pistola|revolver|rifle|fuzil|escopeta|arco|cajado|porrete|lanca|katana|taco)/,'arma']];
 const tipoUso=i=>(USO.find(([r])=>r.test(chave(i)))||[])[1];
-const VEL={mafia:1.5,cyber:1.2,fantasia:6,sobrev:5,livre:3};
+const VEL={rio:1.5,mafia:1.5,cyber:1.2,fantasia:6,sobrev:5,livre:3};
 const EVENTOS={
+ rio:['A PM faz uma blitz na entrada da comunidade.','Fogos estouram no alto do morro: aviso de que algo vem aí.','Um moleque de bicicleta passa um recado e some.','Cai um temporal de verão e a rua esvazia.','Um carro sem placa passa devagar, observando.','Um tiroteio estoura longe e todo mundo se joga no chão.','Um policial cobra "pedágio" de quem passa.'],
  mafia:['Uma blitz da polícia fecha a rua.','Uma briga de rua estoura por perto.','Um informante cochicha um nome ao jogador.','Cai um temporal e as ruas esvaziam.','Um carro preto passa devagar, observando.'],
  cyber:['Drones da corporação varrem o quarteirão.','Um apagão atinge a região.','Um tiroteio entre gangues começa a poucas quadras.','Chuva ácida obriga todos a se abrigar.','Um vendedor ambulante oferece uma informação por trocados.'],
  fantasia:['Soldados do reino cobram pedágio na estrada.','Um mercador ferido pede ajuda.','Lobos rondam ao longe.','Uma tempestade repentina chega.','Um arauto anuncia um novo decreto.'],
@@ -1023,7 +1030,7 @@ function reacaoHeat(c){
   c.ultReacao=c.passos;c.fatos.push(`[EVENTO DO MUNDO] A facção ${f.nome} (atenção ${HEAT[f.heat]}) ${o}. Mostre isso na cena de modo natural, sem resolver sozinho.`);
 }
 /* ECONOMIA: preço muda por lugar (0.8x a 1.3x); comprar e vender por botão. */
-const LOJA={mafia:[['Sanduíche',3],['Curativo',8],['Remédio',15],['Munição (12)',10]],cyber:[['Ração sintética',25],['Kit médico',80],['Antibiótico',90],['Munição (12)',30]],fantasia:[['Pão',1],['Erva curativa',4],['Poção de cura',12],['Flechas (10)',3]],sobrev:[['Lata de comida',2],['Bandagem',3],['Antibiótico',10],['Munição (12)',8]],livre:[['Comida',2],['Curativo',5],['Remédio',10],['Munição (12)',8]]};
+const LOJA={rio:[['Sanduíche',3],['Curativo',8],['Remédio',15],['Munição (12)',30]],mafia:[['Sanduíche',3],['Curativo',8],['Remédio',15],['Munição (12)',10]],cyber:[['Ração sintética',25],['Kit médico',80],['Antibiótico',90],['Munição (12)',30]],fantasia:[['Pão',1],['Erva curativa',4],['Poção de cura',12],['Flechas (10)',3]],sobrev:[['Lata de comida',2],['Bandagem',3],['Antibiótico',10],['Munição (12)',8]],livre:[['Comida',2],['Curativo',5],['Remédio',10],['Munição (12)',8]]};
 const lojaDe=()=>LOJA[g.temaId]||LOJA.livre;
 const mult=()=>{let h=0;for(const ch of chave(g.local))h=(h*31+ch.charCodeAt(0))%97;return .8+(h%6)/10};
 const repMult=()=>{const l=g.lugares.find(x=>chave(x.nome)===chave(g.local)),f=l&&l.dono?g.faccoes.find(x=>chave(x.nome)===chave(l.dono)):null,r=f?f.rep||0:0;return r>=3?.8:r===2?.85:r<=-3?1.35:r===-2?1.2:1};
@@ -1043,6 +1050,7 @@ function acoesApp(){
 const MUS={ctx:null,m:null,nos:[],mundo:null,on:false,vol:.5,t:0,tmr:null,cont:0};
 try{MUS.on=localStorage.getItem('mesa-mus')==='1';const v=parseFloat(localStorage.getItem('mesa-vol'));if(v>=0&&v<=1)MUS.vol=v}catch{}
 const PER={
+  rio:{r:98,e:[0,3,5,7,10,12,15],d:'triangle',n:'sine',p:0,f:800},
   mafia:{r:110,e:[0,3,5,7,10,12,15],d:'triangle',n:'triangle',p:0,f:700},
   cyber:{r:55,e:[0,3,5,7,10,12],d:'sawtooth',n:'square',p:0,f:500,arp:1},
   fantasia:{r:146.83,e:[0,2,3,7,9,12,14],d:'sine',n:'sine',p:0,f:1800},
@@ -1235,14 +1243,14 @@ function ambTique(){
   if(!MUS.ctx||!MUS.amb||!A||MUS.ctx.state!=='running')return;
   const r=Math.random,fora=!A.dentro,ch=['chuva','tempestade','neve','poeira'].includes(A.clima);
   const mato=['floresta','fazenda','montanha','ruinas','lugar'].includes(A.tipo);
-  const rua=(A.mundo==='mafia'||A.mundo==='cyber')&&(A.tipo==='cidade'||/\b(avenida|rua|estrada|rodovia|centro|transito)\b/.test(A.nome));
+  const rua=(A.mundo==='mafia'||A.mundo==='cyber'||A.mundo==='rio')&&(A.tipo==='cidade'||/\b(avenida|rua|estrada|rodovia|centro|transito)\b/.test(A.nome));
   if(rua&&r()<.06)somUm('carro',A.dentro?{v:.12,lp:600}:{v:.35});
   const cem=/cemiterio/.test(A.nome),corpos=/\b(corpos?|cadaveres?|mortos?|batalha|massacre|carnificina|vala|forca|esqueletos?)\b/.test(A.nome+' '+A.desc);
   if(!A.noite&&!ch&&(cem||(corpos&&!A.dentro&&['ruinas','lugar'].includes(A.tipo)))&&r()<.015)somUm('corvo',{v:.3});
   if(!A.noite&&fora&&!ch&&A.mundo!=='cyber'){
     
   }
-  if(fora&&A.tipo==='cidade'&&A.mundo==='mafia'&&r()<.012)SFX.buzina();
+  if(fora&&A.tipo==='cidade'&&(A.mundo==='mafia'||A.mundo==='rio')&&r()<.012)SFX.buzina();
   
   if(A.dentro&&['taverna','casa'].includes(A.tipo)&&A.mundo!=='cyber'&&A.mundo!=='mafia'&&r()<.4)SFX.crepitar();
   if(A.tipo==='taverna'){if(r()<.04)SFX.tilintar();if(r()<.02)SFX.caneca()}
@@ -1397,6 +1405,7 @@ function ficha(){
 
 /* ===== HABILIDADES POR MUNDO: 3 ou 4 sob cada atributo. Usam o sistema de perícias que já existe (g.per): bônus +1 a cada 4 usos, máx. +3. Ponto de nível também treina. ===== */
 const HAB={
+  rio:[['Briga','Resistência','Carregar'],['Furtividade','Pontaria','Direção','Arrombar','Fuga'],['Observação','Investigação','Mecânica'],['Malandragem','Persuasão','Intimidação','Blefe']],
   mafia:[['Briga','Resistência','Carregar'],['Furtividade','Pontaria','Direção','Arrombar'],['Investigação','Observação','Falsificação'],['Persuasão','Blefe','Intimidação']],
   cyber:[['Briga','Implantes','Resistência'],['Furtividade','Pontaria','Pilotagem','Arrombar'],['Hacking','Tecnologia','Investigação'],['Negociação','Blefe','Intimidação']],
   fantasia:[['Combate','Atletismo','Resistência'],['Furtividade','Arquearia','Acrobacia','Arrombar'],['Magia','Conhecimento','Medicina'],['Persuasão','Enganar','Intimidação']],
@@ -1427,6 +1436,7 @@ const comHabilidades=rows=>rows.flatMap((r,i)=>[r,habilidades(i)]);
 
 /* TOM NARRATIVO por mundo: vai no trecho fixo do prompt (cacheado), então praticamente não custa token */
 const TOM={
+  rio:'crônica policial carioca dos anos 90: calor úmido, cheiro de esgoto e fritura, funk e pagode vazando de caixas de som, helicóptero ao longe, gíria carioca natural (mermão, qualé), sem caricatura; a lei do morro e a do asfalto não são a mesma; tensão constante e humanidade nos detalhes',
   mafia:'noir de 1947: frases secas, fumaça, chuva no asfalto, ironia amarga, gíria de época; todo mundo tem um ângulo',
   cyber:'neon-noir: chuva ácida, néon refletido nas poças, zumbido de máquinas, jargão de rua, corpo e tecnologia misturados; a cidade nunca dorme e nunca perdoa',
   fantasia:'fábula sombria: fumaça de lenha, lama e ferro, sinos ao longe, superstição nas falas; o mundo é antigo e maior que o herói',
@@ -1549,7 +1559,7 @@ function missoes(){
 }
 
 /* ---- esconderijo ---- */
-const ESCF={mafia:1,cyber:5,fantasia:.4,sobrev:.5,livre:1};
+const ESCF={rio:1,mafia:1,cyber:5,fantasia:.4,sobrev:.5,livre:1};
 const MELH=[['Fechadura',40,'+1 de defesa'],['Alarme',80,'avisa 2 ações antes de um ataque'],['Cofre',120,'metade do que está guardado sobrevive se o local for destruído'],['Camuflagem',100,'metade da chance de ser descoberto']];
 const TIPOS_PROP=['esconderijo','negócio','depósito','casa'];
 const propN=p=>{p.dep??={itens:[],din:0};p.melh??=[];p.found??=false;p.alerta??=null;p.cd??=0;return p};
@@ -1643,7 +1653,7 @@ function novoEsc(){
 }
 
 /* ---- transporte ---- */
-const VEIC={mafia:[['Moto usada',150,1.8,'motor'],['Carro usado',400,2.5,'motor']],cyber:[['Moto-drone',600,2.5,'motor'],['Carro blindado',1800,2.2,'motor']],fantasia:[['Cavalo',80,2.5,'animal'],['Carroça',60,1.4,'animal']],sobrev:[['Bicicleta',30,1.6,'leve'],['Carro velho',200,2.5,'motor']],livre:[['Bicicleta',40,1.6,'leve'],['Carro',300,2.5,'motor']]};
+const VEIC={rio:[['Moto usada',200,1.8,'motor'],['Fusca velho',500,2.2,'motor']],mafia:[['Moto usada',150,1.8,'motor'],['Carro usado',400,2.5,'motor']],cyber:[['Moto-drone',600,2.5,'motor'],['Carro blindado',1800,2.2,'motor']],fantasia:[['Cavalo',80,2.5,'animal'],['Carroça',60,1.4,'animal']],sobrev:[['Bicicleta',30,1.6,'leve'],['Carro velho',200,2.5,'motor']],livre:[['Bicicleta',40,1.6,'leve'],['Carro',300,2.5,'motor']]};
 function garagem(){
   const v=g.veic,cat=VEIC[g.temaId]||VEIC.livre,F=ESCF[g.temaId]||1,M=g.moeda,mudou=()=>{salvar();desenha()};
   const L=[el('h2',{},'Transporte')];
