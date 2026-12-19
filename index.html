@@ -81,6 +81,8 @@ body.dano #app{animation:treme .35s}
 body.dano::before{content:"";position:fixed;inset:0;pointer-events:none;background:rgba(220,40,30,.28);animation:flash .5s forwards;z-index:6}
 @keyframes bat{50%{opacity:.4}}@keyframes treme{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}@keyframes flash{to{opacity:0}}
 @media (prefers-reduced-motion:reduce){body.baixa::after,body.dano #app,body.dano::before{animation:none}}
+.habs{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 14px}
+.hab{font-size:.78rem;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--dim);background:none}.hab.on{color:inherit;border-color:var(--accent)}
 </style>
 <div id="app"></div>
 <script>
@@ -471,7 +473,7 @@ FORMATO OBRIGATÓRIO: a narração, depois uma linha só com @@@ e um JSON váli
 "combate":omita, ou {"inimigos":[{"nome":"","vida":4 a 20,"dano":1 a 6}]} só quando uma luta começa (máx. 3 inimigos),
 "descansou":true só se o personagem dormiu ou repousou de verdade (4h ou mais),
 "horas":0 a 12 (só se a ação durou mais de 1h; omita senão),
-"teste":null ou {"atributo":"Força|Agilidade|Mente|Lábia","cd":12,"mods":[{"n":"escuro","v":-1}],"motivo":"curto","tipo":"só em luta: ataque|defesa|fuga|outro","alvo":"nome do inimigo","efeito":"leve|normal|forte","pericia":"opcional: habilidade usada, 1 ou 2 palavras (arrombar, furtividade, mira, persuasão)"}}
+"teste":null ou {"atributo":"Força|Agilidade|Mente|Lábia","cd":12,"mods":[{"n":"escuro","v":-1}],"motivo":"curto","tipo":"só em luta: ataque|defesa|fuga|outro","alvo":"nome do inimigo","efeito":"leve|normal|forte","pericia":"opcional: UMA habilidade da lista HABILIDADES DO MUNDO, se o teste usa uma (ela define o atributo)"}}
 Omita o que não mudou; "teste" e "opcoes" são obrigatórios. Na primeira cena crie 3 a 5 lugares ligados (x e y espalhados) e uma missão. Vida 0: narre a morte.
 VIDA: "vida_delta" é só o que acontece NESTE turno. Negativo fere, positivo cura. O que já foi aplicado não se repete. Curativo, remédio ou tratamento estanca o ferimento e dá vida (+1 a +4); nunca desconte vida por um ferimento já tratado.`;
   const due=(g.passos||0)%4===0;
@@ -479,7 +481,7 @@ VIDA: "vida_delta" é só o que acontece NESTE turno. Negativo fere, positivo cu
 HEAT: crie facções (polícia, gangues, corporações, guarda, igreja etc., conforme o mundo) só quando a história pedir. Ação com testemunhas, provas ou ligação com a vítima sobe o heat de quem se importaria (+1 a +3); ação limpa não sobe. Heat 3 ou mais: a facção age fora de cena (investiga, paga recompensa, embosca). Só use heat_delta quando mudar. REPUTAÇÃO (rep_delta): mede a confiança da facção no jogador, separada do heat. Sobe (+1 a +2) quando ele ajuda, cumpre acordos ou entrega o que prometeu; desce (-1 a -2) se trai, rouba ou mata membros. Só use quando mudar.
 PROPRIEDADES: registre só o que o jogador obtém em cena. Os esconderijos têm depósito e defesa controlados pelo app; descoberta e ataque são decididos pelo código e chegam como [EVENTO DO MUNDO]: narre sem alterar o resultado.
 EQUIPE: no máximo 3, só NPCs recrutados em cena. O jogador dá ordens e você narra o resultado; registre ordem, local, vida e equipamento. Use sair:true para tirar.`:`
-SISTEMAS EXTRAS (use quando a história pedir): facções com heat (ações com testemunhas atraem a atenção de quem se importaria; heat alto faz a facção agir fora de cena), propriedades do jogador e equipe de até 3 NPCs. Campos opcionais do JSON: faccoes[{nome,heat_delta -3 a 3,nota}], props[{nome,tipo,local,seg 0-3,desc}], equipe[{nome,vida_max,vida_delta,equip,ordem,local,sair}].`)+`\nRESUMO NESTE TURNO: ${due?'atualize o campo "resumo".':'OMITA o campo "resumo" do JSON (ele só é atualizado a cada 4 turnos).'}`;
+SISTEMAS EXTRAS (use quando a história pedir): facções com heat (ações com testemunhas atraem a atenção de quem se importaria; heat alto faz a facção agir fora de cena), propriedades do jogador e equipe de até 3 NPCs. Campos opcionais do JSON: faccoes[{nome,heat_delta -3 a 3,nota}], props[{nome,tipo,local,seg 0-3,desc}], equipe[{nome,vida_max,vida_delta,equip,ordem,local,sair}].`)+`\nHABILIDADES DO MUNDO (campo "pericia" do teste; cada uma pertence ao atributo indicado): ${habTxt(g.temaId)}.`+`\nRESUMO NESTE TURNO: ${due?'atualize o campo "resumo".':'OMITA o campo "resumo" do JSON (ele só é atualizado a cada 4 turnos).'}`;
   return[fixo,extra+'\nMODELO DESTE TURNO: '+(criacao?'CRIAÇÃO. Você é o modelo que inventa: ao criar uma missão escreva "gancho"; na 1ª aparição de um NPC importante (ligado a missão, que esconde algo ou que será recorrente) escreva "voz" e, se ele esconde algo importante, "segredo":true.':'ENCENAÇÃO. Missões e NPCs importantes já foram criados pelo modelo de criação: encene-os usando o gancho da missão e a voz do NPC que estão na memória. Só crie missão ou NPC importante novo se a cena exigir e, nesse caso, escreva gancho e voz em poucas palavras.')+'\n\n'+memoria(criacao)];
 }
 const regras=()=>regrasPartes().join('');
@@ -560,7 +562,7 @@ function aplicar(c,e){
   for(const d of lista(e.diario).slice(0,6)){const t=txt(d.texto,220);if(t&&!c.diario.some(o=>chave(o.texto)===chave(t)))c.diario.push({pasta:d.pasta==='Pistas'?'Pistas':'Acontecimentos',texto:t,local:c.local})}
   if(typeof e.resumo==='string'&&e.resumo.trim())c.resumo=e.resumo.slice(0,1500);
   const hx=lim(e.horas,0,12);if(hx){avisos.push(...passaTempo(c,hx*60));if(e.descansou&&hx>=4)c.cansaco=0;for(let i=0;i<Math.ceil(hx/3);i++){const f=mudaClima(c);if(f)avisos.push(f)}}
-  const t=e.teste;
+  const t=e.teste;{const h=t&&habDe(c.temaId,t.pericia);if(h){t.pericia=h.n;t.atributo=h.a}}
   const mods=lista(t?.mods).slice(0,3).map(x=>({n:txt(x.n,30),v:lim(x.v,-3,3)})).filter(x=>x.n&&x.v);
   {const pk=chave(txt(t?.pericia,24)),pp=c.per?.[pk];if(pp){const b=Math.min(3,Math.floor(pp.u/4));if(b)mods.push({n:'perícia '+pp.n,v:b})}}mods.push(...penalidades(c,t?.atributo));const sit=lim(mods.reduce((a,x)=>a+x.v,0),-4,4);
   c.teste=t&&ATR.includes(t.atributo)&&Number.isFinite(Number(t.cd))&&c.vida>0?{atributo:t.atributo,cd:lim(t.cd,5,25),mods,sit,motivo:txt(t.motivo,120),pericia:txt(t.pericia,24),tipo:['ataque','defesa','fuga','outro'].includes(t.tipo)?t.tipo:(c.luta?'ataque':'outro'),alvo:txt(t.alvo,30),efeito:['leve','normal','forte'].includes(t.efeito)?t.efeito:'normal'}:null;
@@ -1379,18 +1381,49 @@ function extrasFicha(){
       el('div',{class:'linha'},el('span',{class:'tag'},`vida ${m.vida}/${m.vmax}`),m.local?el('span',{class:'tag'},m.local):null,m.ordem?el('span',{class:'tag'},'ordem: '+m.ordem):null),
       el('p',{class:'dim'},'Equipamento: '+(m.equip.join(', ')||'nenhum')),
       dest.length&&g.vida>0?el('div',{class:'linha',style:'margin-top:8px'},sel,el('button',{onclick:()=>{rascunho=`Mando ${m.nome} para ${sel.value}.`;aba='mesa';desenha(true)}},'Mandar')):null)});
-  const per=Object.values(g.per||{}).sort((a,b)=>b.u-a.u).map(x=>el('p',{},el('b',{},x.n),` · bônus +${Math.min(3,Math.floor(x.u/4))} · usos ${Math.floor(x.u)}`));
-  return[sec('Facções',fac),sec('Perícias',per),sec('Propriedades',props),sec('Equipe',eq),painelConsumo()].filter(Boolean);
+  const nomesHab=new Set(habLista(g.temaId).flat().map(chave));
+  const per=Object.values(g.per||{}).filter(x=>!nomesHab.has(chave(x.n))).sort((a,b)=>b.u-a.u).map(x=>el('p',{},el('b',{},x.n),` · bônus +${Math.min(3,Math.floor(x.u/4))} · usos ${Math.floor(x.u)}`));
+  return[sec('Facções',fac),sec('Outras perícias',per),sec('Propriedades',props),sec('Equipe',eq),painelConsumo()].filter(Boolean);
 }
 function ficha(){
   return[el('h2',{style:'margin-top:0'},g.nome),el('p',{class:'dim'},g.conceito),
-    el('h2',{},g.pontos?`Atributos (${g.pontos} ponto para distribuir)`:'Atributos'),
-    ...atributos(g.atr,g.pontos,null,5,g.pontos?(i,d)=>{g.atr[i]+=d;g.pontos-=d;limpaSnap(g);salvar();desenha()}:null),
+    el('h2',{},g.pontos?`Atributos e habilidades (${g.pontos} ponto para distribuir)`:'Atributos e habilidades'),
+    ...comHabilidades(atributos(g.atr,g.pontos,null,5,g.pontos?(i,d)=>{g.atr[i]+=d;g.pontos-=d;limpaSnap(g);salvar();desenha()}:null)),
     ...acoesApp(),cartaoSono(),el('h2',{},'Inventário'),g.inv.length?el('div',{class:'linha'},...g.inv.map((i,k)=>{const t=tipoUso(i);return t?el('button',{class:'tag',disabled:!podeItem(),onclick:()=>usar(k)},({cura:'Usar',comida:'Comer',arma:g.arma===i?'Equipada':'Equipar',municao:'Carregar'})[t]+': '+i):el('span',{class:'tag'},i)})):el('p',{class:'dim'},'Vazio.'),
     ...extrasFicha(),el('h2',{},'Ajustes'),el('div',{class:'linha'},botaoEco(),botaoCurta(),botaoMusica(),botaoSons(),botaoFx()),botaoVolume(),
     el('h2',{},'Backup'),el('p',{class:'dim',style:'margin-bottom:8px'},'Guarda a campanha inteira, inclusive o histórico antigo.'),avisoPersist(),
     el('button',{onclick:()=>exportar(g)},'Exportar campanha'),info?el('p',{class:'aviso',style:'color:var(--accent);margin-top:8px'},info):null];
 }
+
+/* ===== HABILIDADES POR MUNDO: 3 ou 4 sob cada atributo. Usam o sistema de perícias que já existe (g.per): bônus +1 a cada 4 usos, máx. +3. Ponto de nível também treina. ===== */
+const HAB={
+  mafia:[['Briga','Resistência','Carregar'],['Furtividade','Pontaria','Direção','Arrombar'],['Investigação','Observação','Falsificação'],['Persuasão','Blefe','Intimidação']],
+  cyber:[['Briga','Implantes','Resistência'],['Furtividade','Pontaria','Pilotagem','Arrombar'],['Hacking','Tecnologia','Investigação'],['Negociação','Blefe','Intimidação']],
+  fantasia:[['Combate','Atletismo','Resistência'],['Furtividade','Arquearia','Acrobacia','Arrombar'],['Magia','Conhecimento','Medicina'],['Persuasão','Enganar','Intimidação']],
+  sobrev:[['Briga','Resistência','Carregar'],['Furtividade','Pontaria','Arrombar'],['Primeiros socorros','Mecânica','Rastreamento'],['Persuasão','Blefe','Liderança']],
+  livre:[['Combate','Resistência','Atletismo'],['Furtividade','Pontaria','Reflexos'],['Investigação','Conhecimento','Técnica'],['Persuasão','Enganar','Intimidação']]};
+const HAB_ALIAS={mira:['Pontaria'],tiro:['Pontaria'],atirar:['Pontaria'],esgueirar:['Furtividade'],furtivo:['Furtividade'],arrombamento:['Arrombar'],ganzua:['Arrombar'],lockpick:['Arrombar'],persuadir:['Persuasão'],convencer:['Persuasão'],labia:['Persuasão'],ameacar:['Intimidação'],hack:['Hacking'],hackear:['Hacking'],dirigir:['Direção','Pilotagem'],pilotar:['Pilotagem'],luta:['Briga','Combate'],lutar:['Briga','Combate'],briga:['Combate'],combate:['Briga'],mentir:['Blefe','Enganar'],blefar:['Blefe','Enganar'],curar:['Medicina','Primeiros socorros'],cura:['Medicina','Primeiros socorros'],rastrear:['Rastreamento'],consertar:['Mecânica','Tecnologia','Técnica'],escalar:['Atletismo','Acrobacia']};
+const habLista=t=>HAB[t]||HAB.livre;
+const habTxt=t=>ATR.map((a,i)=>a+': '+habLista(t)[i].join(', ')).join('; ');
+/* acha a habilidade do mundo pelo nome (ou apelido) que o mestre escreveu; devolve {n,a} com o atributo dela */
+function habDe(tema,t){
+  const k=chave(txt(t,24));if(!k)return null;
+  const todas=habLista(tema).flatMap((ns,i)=>ns.map(n=>({n,a:ATR[i]}))),quer=[k,...(HAB_ALIAS[k]||[]).map(chave)];
+  return todas.find(h=>quer.includes(chave(h.n)))||todas.find(h=>k.length>=4&&(chave(h.n).startsWith(k)||k.startsWith(chave(h.n))))||null;
+}
+const rankDe=p=>Math.min(3,Math.floor((p?.u||0)/4));
+function treinaHab(n){
+  const p=(g.per??={})[chave(n)]??={n,u:0},r=rankDe(p);
+  if(g.pontos<1||r>=3||!podeAgir())return;
+  p.u=(r+1)*4;g.pontos--;limpaSnap(g);salvar();desenha();
+}
+function habilidades(i){
+  return el('div',{class:'habs'},...habLista(g.temaId)[i].map(n=>{
+    const p=(g.per||{})[chave(n)],r=rankDe(p),t=`${n} +${r}${r<3&&p&&p.u%4>=1?' · '+Math.floor(p.u%4)+'/4':''}`;
+    return g.pontos>0&&r<3?el('button',{class:'hab on','aria-label':`Treinar ${n} (gasta 1 ponto)`,onclick:()=>treinaHab(n)},t+' ＋'):el('span',{class:'hab'+(r?' on':'')},t);
+  }));
+}
+const comHabilidades=rows=>rows.flatMap((r,i)=>[r,habilidades(i)]);
 
 /* ===== SISTEMAS EXTRAS (tudo no código): sono com hora, esconderijo, reputação, perícias, armas, males, veículo, favores, resumo ===== */
 const REP=['Inimigo jurado','Mal visto','Desconfiado','Neutro','Respeitado','Aliado','Leal'];
