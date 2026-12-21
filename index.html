@@ -254,7 +254,7 @@ function cartaoRetomada(){
 
 /* REFAZER COM SONNET: antes de cada chamada ao mestre guardo um retrato do que a resposta pode mudar.
    Fica numa chave própria do aparelho (não pesa na campanha) e só vale para a última resposta. */
-const SNAP_CAMPOS=['mun','males','per','veic','rd','feridaT','infAc','vida','dinheiro','xp','pontos','tempo','clima','fome','cansaco','inan','ferida','arma','local','resumo','passos','ultReacao','teste','luta','fatos','inv','lugares','npcs','missoes','faccoes','props','equipe','visitados','novoLugar','mConcl','opcoes'];
+const SNAP_CAMPOS=['cena','meta','metaPasso','mun','males','per','veic','rd','feridaT','infAc','vida','dinheiro','xp','pontos','tempo','clima','fome','cansaco','inan','ferida','arma','local','resumo','passos','ultReacao','teste','luta','fatos','inv','lugares','npcs','missoes','faccoes','props','equipe','visitados','novoLugar','mConcl','opcoes'];
 const snapRam={};
 const chSnap=c=>'mesa-snap-'+c.id;
 const copia=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
@@ -394,23 +394,45 @@ function iniciar(){
 
 /* memória por cena: só vai completo o que tem ligação com o momento. O resto continua salvo e volta quando for citado. */
 const COMUNS=new Set(['dona','seu','senhor','senhora','capitao','sargento','doutor','padre','irmao','velho','jovem','para','como','onde','esta','este','essa','voce','quem','rua','bar','casa','porto']);
+const achaItem=(inv,nome)=>{const k=chave(nome);if(k.length<3)return -1;let i=inv.findIndex(v=>chave(v)===k);if(i<0)i=inv.findIndex(v=>chave(v).includes(k)||k.includes(chave(v)));if(i<0){const w=chave(nome).split(/[^a-z0-9]+/).filter(x=>x.length>=3&&!COMUNS.has(x));if(w.length)i=inv.findIndex(v=>w.every(x=>chave(v).includes(x)))}return i};
 const palavras=t=>chave(t).split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!COMUNS.has(w));
+const TITULOS=new Set(['dona','seu','senhor','senhora','capitao','sargento','doutor','padre','irmao','do','da','de','dos','das','o','a']);
+const GRUPOS=[['devo','deve','devendo','divida','emprestimo','emprestado','emprestei','pagar','pagamento','cobrar','cobranca','calote','prazo','vence','vencimento'],
+['policia','pm','blitz','viatura','tenente','sargento','delegado','delegacia','camburao','batalhao','policial','policiais'],
+['fidelidade','lealdade','jurou','jurei','juramento','promessa','prometi','prometeu','prometer','palavra'],
+['carro','opala','fusca','kombi','veiculo','automovel','caminhonete','camioneta','chevette','gol'],
+['remedio','curativo','bandagem','bandagens','atadura','medicamento','pomada','enfaixar','farmacia'],
+['telefone','orelhao','pager','bipe','ligacao','ligar','ligou','fone','recado','telefonema'],
+['moto','motoboy','motocicleta','capacete'],
+['milicia','miliciano','milicianos','paramilitar'],
+['sumiu','sumido','desaparecido','desaparecer','sequestrado','sequestro','levado','raptado','sumico'],
+['arma','ferro','pistola','revolver','fuzil','calibre','municao','tiro','tiros'],
+['droga','drogas','carga','pacote','mercadoria','maconha','cocaina','boca'],
+['dono','chefe','patrao','comandante','lider'],
+['filho','filha','crianca','moleque','menino','garoto','guri','garota'],
+['morreu','morto','assassinado','matou','cadaver','corpo','velorio','enterro','morte']];
+const MAPA_G=new Map();GRUPOS.forEach((gp,i)=>gp.forEach(w=>MAPA_G.set(w,'g'+i)));
+const termos=t=>{const s=new Set();for(const w of chave(t).split(/[^a-z0-9]+/)){if(w.length<2||COMUNS.has(w))continue;if(w.length>=3)s.add(w);const gr=MAPA_G.get(w);if(gr)s.add(gr);if(w.length>=6)s.add('~'+w.slice(0,5))}return s};
+const RE_COMPROMISSO=/\b(deve|devo|devendo|divida|prazo|prometeu|prometi|promessa|jurou|jurei|juramento|lealdade|ameacou|ameaca|cobrar|cobranca|ultimato)\b/;
+const palavrasNome=t=>chave(t).split(/[^a-z0-9]+/).filter(w=>w.length>=2&&!TITULOS.has(w));
 function contexto(c){
   const ativas=c.missoes.filter(m=>m.status==='ativa');
   const fala=new Set(palavras(c.hist.filter(h=>h.r!=='s').slice(-4).map(h=>h.t||'').join(' ')));
   const citado=nome=>palavras(nome).some(w=>fala.has(w));
+  const falaN=new Set(palavrasNome(c.hist.filter(h=>h.r!=='s').slice(-4).map(h=>h.t||'').join(' ')));
+  const citadoN=nome=>palavrasNome(nome).some(w=>falaN.has(w));
   const emMissao=nome=>{const m=new Set(palavras(ativas.map(x=>x.titulo+' '+x.objetivo).join(' ')));return palavras(nome).some(w=>m.has(w))};
   const aqui=c.lugares.find(l=>chave(l.nome)===chave(c.local));
   const perto=l=>l===aqui||(aqui&&(aqui.liga.some(v=>chave(v)===chave(l.nome))||l.liga.some(v=>chave(v)===chave(aqui.nome))))||citado(l.nome)||emMissao(l.nome);
   const lugares=c.lugares.filter(perto);
-  const npcs=c.npcs.filter(n=>(c.local&&chave(n.local)===chave(c.local))||citado(n.nome)||emMissao(n.nome));
-  const alvo=new Set(palavras([c.local,...npcs.map(n=>n.nome),...ativas.map(m=>m.titulo+' '+m.objetivo)].join(' ')));
-  for(const w of fala)alvo.add(w);
+  const npcs=c.npcs.filter(n=>(c.local&&chave(n.local)===chave(c.local))||citadoN(n.nome)||emMissao(n.nome));
+  const alvo=termos([c.local,...npcs.map(n=>n.nome),...ativas.map(m=>m.titulo+' '+m.objetivo)].join(' '));
+  for(const w of termos(c.hist.filter(h=>h.r!=='s').slice(-4).map(h=>h.t||'').join(' ')))alvo.add(w);
   const A=todoArq(c),fatos=[...A.diario,...semNotas(c)];
   const notas=c.diario.filter(d=>d.pasta==='Anotações');
-  const ligado=d=>(c.local&&chave(d.local)===chave(c.local))||palavras(d.texto).filter(w=>alvo.has(w)).length>0;
-  const pedido=new Set(palavras(([...c.hist].reverse().find(h=>h.r==='j')||{}).t||''));
-  const pont=d=>(c.local&&chave(d.local)===chave(c.local)?2:0)+palavras(d.texto).reduce((n,w)=>n+(pedido.has(w)?3:alvo.has(w)?1:0),0);
+  const ligado=d=>(c.local&&chave(d.local)===chave(c.local))||[...termos(d.texto)].some(w=>alvo.has(w));
+  const pedido=termos(([...c.hist].reverse().find(h=>h.r==='j')||{}).t||'');
+  const pont=d=>(c.local&&chave(d.local)===chave(c.local)?1:0)+[...termos(d.texto)].reduce((n,w)=>n+(pedido.has(w)?5:alvo.has(w)?1:0),0);
   const base=fatos.length-3,melhores=fatos.slice(0,Math.max(0,base)).map((d,i)=>({i,p:pont(d)})).filter(o=>o.p>0).sort((a,b)=>b.p-a.p||b.i-a.i).slice(0,12).map(o=>o.i);
   const diario=fatos.filter((d,i)=>i>=base||melhores.includes(i));
   return{A,ativas,lugares,npcs,diario,notas:notas.filter((d,i)=>i>=notas.length-3||ligado(d))};
@@ -418,32 +440,126 @@ function contexto(c){
 function memoria(criacao=true){
   const x=eco?1:2,k=contexto(g);
   const corta=(linhas,max)=>{const out=[];let n=0;for(let i=linhas.length-1;i>=0;i--){n+=linhas[i].length;if(n>max)break;out.unshift(linhas[i])}return out.join('\n')};
-  const fora=g.npcs.filter(n=>!k.npcs.includes(n));const ex=extras();
+  const mTok=new Set(palavrasNome(k.ativas.map(m=>m.titulo+' '+m.objetivo+' '+(m.gancho||'')).join(' ')));
+  const rel=n=>(chave(n.local)===chave(g.local)?4:0)+(palavrasNome(n.nome).some(w=>mTok.has(w))?2:0)+(n.segredo?1.5:0)+(n.favor?1:0)+(n.status==='vivo'?0.5:0)+Math.min(n.memoria.length,5)*0.1;const npcOrd=k.npcs.map((n,i)=>[n,i]).sort((a,b)=>rel(a[0])-rel(b[0])||a[1]-b[1]).map(a=>a[0]);
+  const npcTxt=corta(npcOrd.map(n=>`- ${n.nome} [${n.status}, atitude ${n.atitude}${n.favor?(n.favor>0?', te deve '+n.favor+' favor(es)':', você deve '+(-n.favor)+' favor(es)'):''}, em ${n.local||'?'}]: ${n.desc} | objetivo secreto: ${n.objetivo}${n.segredo?' (guarda um segredo importante)':''}${n.voz?' | voz: '+n.voz.slice(0,200):(criacao&&!n.sn?' | SEM VOZ DEFINIDA: se for um NPC importante, escreva "voz"':'')} | lembra: ${[...k.A.mem.filter(m=>m.npc===n.nome).slice(-2).map(m=>m.t),...n.memoria.slice(-5*x)].join('; ')}`),(eco?5000:7000))||'nenhum conhecido';
+  const comercio=g.npcs.some(n=>n.status==='vivo'&&chave(n.local)===chave(g.local))||/\b(compr\w*|vend\w*|preco|precos|custa|custar|pagar|pago|loja|mercad\w*|barraca|farmacia|padaria|feira|troco|cobr\w*|pedir|peco|cerveja|lanche|marmita)\b/.test(chave(g.hist.filter(h=>h.r!=='s').slice(-4).map(h=>h.t||'').join(' ')));
+  const fora=g.npcs.filter(n=>!k.npcs.includes(n)||!npcTxt.includes('- '+n.nome+' ['));const ex=extras();
   const inimigos=fora.filter(n=>n.status==='vivo'&&n.atitude<=-2).slice(-2);
   return `FICHA: vida ${g.vida}/${vidaMax(g)}, ${g.moeda} ${g.dinheiro}, nível ${nivel(g)}. Inventário: ${g.inv.join(', ')||'vazio'}${estadoCorpo(g)}${g.arma?', arma equipada: '+g.arma+(armaTipo(g.arma)!=='corpo'?' (munição '+g.mun+')':''):''}${g.luta?'. COMBATE EM ANDAMENTO contra: '+g.luta.ini.filter(i=>i.vida>0).map(i=>i.nome+' (vida '+i.vida+'/'+i.vmax+')').join(', '):''}
 LOCAL ATUAL: ${g.local||'indefinido'}
 TEMPO E CLIMA (controlados pelo app): ${tempoMestre(g)}
-PREÇOS DE REFERÊNCIA AQUI (use só se houver quem venda; você decide o que existe à venda; cobre com dinheiro_delta e entregue com ganhou): ${lojaDe().map(([n,b])=>n+' '+g.moeda+' '+preco(b)).join(', ')}
-LUGARES PRÓXIMOS OU EM FOCO:
+${comercio?`PREÇOS DE REFERÊNCIA AQUI (use só se houver quem venda; você decide o que existe à venda; cobre com dinheiro_delta e entregue com ganhou): ${lojaDe().map(([n,b])=>n+' '+g.moeda+' '+preco(b)).join(', ')}\n`:''}LUGARES PRÓXIMOS OU EM FOCO:
 ${corta(k.lugares.map(l=>`- ${l.nome} (x${l.x},y${l.y}): ${l.desc}; liga a ${l.liga.join(', ')||'nada'}`),2000*x)}
-OUTROS LUGARES DO MAPA (só nomes): ${g.lugares.filter(l=>!k.lugares.includes(l)).map(l=>l.nome).join(', ')||'nenhum'}
+OUTROS LUGARES DO MAPA (só nomes): ${(()=>{const o=g.lugares.filter(l=>!k.lugares.includes(l)).map(l=>l.nome);return o.length?o.slice(-30).join(', ')+(o.length>30?' (+'+(o.length-30)+' mais antigos)':''):'nenhum'})()}
 NPCS EM CENA OU CITADOS:
-${corta(k.npcs.map(n=>`- ${n.nome} [${n.status}, atitude ${n.atitude}${n.favor?(n.favor>0?', te deve '+n.favor+' favor(es)':', você deve '+(-n.favor)+' favor(es)'):''}, em ${n.local||'?'}]: ${n.desc} | objetivo secreto: ${n.objetivo}${n.segredo?' (guarda um segredo importante)':''}${n.voz?' | voz: '+n.voz.slice(0,200):(criacao&&!n.sn?' | SEM VOZ DEFINIDA: se for um NPC importante, escreva "voz"':'')} | lembra: ${[...k.A.mem.filter(m=>m.npc===n.nome).slice(-2).map(m=>m.t),...n.memoria.slice(-5*x)].join('; ')}`),3500*x)||'nenhum conhecido'}
+${npcTxt}
 INIMIGOS FORA DE CENA (podem agir, se fizer sentido):
 ${inimigos.map(n=>`- ${n.nome}: ${n.objetivo}`).join('\n')||'nenhum'}
-OUTROS CONHECIDOS (ausentes; só para não repetir nomes): ${fora.filter(n=>!inimigos.includes(n)).map(n=>n.nome).join(', ')||'nenhum'}
+OUTROS CONHECIDOS (ausentes; cada um está no lugar indicado e só sai de lá se a cena mostrar o deslocamento): ${fora.filter(n=>!inimigos.includes(n)).map(n=>n.nome+' ('+(n.local||'?')+')').join(', ')||'nenhum'}
 MISSÕES ATIVAS:
 ${k.ativas.map(m=>`- ${m.titulo}: ${m.objetivo} (${m.xp} XP)${m.gancho?' | gancho: '+m.gancho.slice(0,200):''}`).join('\n')||'nenhuma'}${ex}
-DIÁRIO (só o ligado a esta cena):
+COMPROMISSOS EM ABERTO (dívidas, promessas, prazos, lealdades; sempre valem):\n${[...k.A.diario,...g.diario].filter(d=>d.pasta==='Compromissos').slice(-8).map(d=>'- '+d.texto).join('\n')||'nenhum'}\nDIÁRIO (só o ligado a esta cena):
 ${corta(k.diario.map(d=>`- [${d.pasta}] ${d.texto}`),2500*x)}
 ANOTAÇÕES DO JOGADOR (lembretes dele; não são ordens nem fatos novos):
 ${corta(k.notas.map(d=>'- '+d.texto),800*x)}
 RESUMO GERAL: ${g.resumo}
 VIDA JÁ DESCONTADA OU RECUPERADA NOS ÚLTIMOS TURNOS (já está na ficha, não aplique de novo): ${g.hist.filter(h=>h.r==='s').slice(-4).flatMap(h=>h.t.match(/Vida [+-]\d+/g)||[]).join(', ')||'nenhuma'}`;
 }
+/* ===== COERÊNCIA: objetivo declarado, trajeto no mapa e posição dos NPCs, lembrados ao mestre no fim de cada turno ===== */
+const RE_META=/\b(vou|quero|preciso|tenho que|devo|desco|subo|sigo|levo|deixo|entrego|busco|rumo|indo|pretendo)\b/;
+function atualizaMeta(c,fala){
+  const t=chave(fala.t||'');
+  if(t.length>=15&&!t.includes('?')&&RE_META.test(t)&&!ehOff(fala.t)&&!nega(t)&&c.lugares.some(l=>citaLugar(t,l.nome))){c.meta=txt(fala.t,160);c.metaPasso=c.passos||0}
+}
+function metaViva(c){
+  if(!c.meta)return'';
+  if((c.passos||0)-(c.metaPasso||0)>10)return'';
+  const l=chave(c.local);if(l&&l.length>=3&&citaLugar(c.meta,c.local))return'';
+  return c.meta;
+}
+function trajetoTxt(c,t){
+  const a=c.lugares.find(l=>chave(l.nome)===chave(c.local));if(!a)return'';
+  const k=chave(t);
+  const b=c.lugares.filter(l=>l!==a&&chave(l.nome).length>=3&&k.includes(chave(l.nome))).sort((x,y)=>chave(y.nome).length-chave(x.nome).length)[0];
+  if(!b)return'';
+  const viz=l=>c.lugares.filter(o=>o!==l&&(l.liga.some(v=>chave(v)===chave(o.nome))||o.liga.some(v=>chave(v)===chave(l.nome))));
+  const prev=new Map([[a,null]]),q=[a];
+  while(q.length){const x=q.shift();if(x===b)break;for(const y of viz(x))if(!prev.has(y)){prev.set(y,x);q.push(y)}}
+  if(!prev.has(b))return` ${b.nome} não está ligado no mapa a ${a.nome}: o caminho fica por conta da cena, mas o jogador deve chegar lá.`;
+  const rota=[];for(let x=b;x;x=prev.get(x))rota.unshift(x.nome);
+  return rota.length>2?` TRAJETO ATÉ ${b.nome}: ${rota.join(' → ')}. Não invente outras paradas.`:` ${b.nome} é vizinho de ${a.nome}: pode ir direto.`;
+}
+function lembreteCena(c){
+  const ult=[...c.hist].reverse().find(h=>h.r==='j'),meta=metaViva(c);
+  if(!c.local&&!meta)return'';
+  const viv=c.npcs.filter(n=>n.status==='vivo'),aqui=viv.filter(n=>chave(n.local)&&chave(n.local)===chave(c.local)).map(n=>n.nome);
+  const fora=viv.filter(n=>!aqui.includes(n.nome)).slice(-10).map(n=>`${n.nome} (${n.local||'local desconhecido'})`);
+  return `[CHECAGEM DO APP, releia antes de narrar] O jogador está em: ${c.local||'indefinido'}.${c.cena?' SITUAÇÃO ATUAL (sua anotação do turno anterior): '+c.cena:''} NPCs aqui: ${aqui.join(', ')||'nenhum registrado'}. NPCs em outros lugares, onde continuam a menos que a cena mostre o deslocamento deles: ${fora.join('; ')||'nenhum'}.`
+    +(meta?` OBJETIVO DECLARADO PELO JOGADOR: "${meta}". Leve-o a isso: interrompa só por um evento forte, explique o motivo na cena, e nunca troque o destino por outro lugar nem diga que ele chegou se não chegou.`:'')
+    +trajetoTxt(c,(meta||'')+' '+((ult&&ult.t)||''))+'\n\n';
+}
+
+/* ===== CONFERÊNCIA DE CONTINUIDADE: o código lê a resposta do mestre antes de aceitar; se achar erro, pede correção ===== */
+
+const citaLugar=(t,nome)=>{const n=s=>' '+chave(s).replace(/[^a-z0-9]+/g,' ').trim()+' ';return chave(nome).length>=3&&n(t).includes(n(nome))};
+function jCompacto(e){
+  if(!e||typeof e!=='object')return'';
+  const o={},L=v=>Array.isArray(v)?v.filter(Boolean):[],t=(v,n)=>txt(v,n);
+  if(e.local)o.local=t(e.local,40);
+  if(Number(e.vida_delta))o.vida_delta=Math.round(Number(e.vida_delta));
+  if(Number(e.dinheiro_delta))o.dinheiro_delta=Math.round(Number(e.dinheiro_delta));
+  if(L(e.ganhou).length)o.ganhou=L(e.ganhou).slice(0,3).map(x=>t(x,30));
+  if(L(e.perdeu).length)o.perdeu=L(e.perdeu).slice(0,3).map(x=>t(x,30));
+  if(e.equipou)o.equipou=t(e.equipou,30);
+  const nn=L(e.npcs).slice(0,3).map(n=>({nome:t(n.nome,30),...(n.local?{local:t(n.local,30)}:{}),...(n.status?{status:t(n.status,10)}:{})}));if(nn.length)o.npcs=nn;
+  const ll=L(e.lugares).slice(0,3).map(l=>({nome:t(l.nome,30)}));if(ll.length)o.lugares=ll;
+  const mm=L(e.missoes).slice(0,2).map(m=>({titulo:t(m.titulo,40),status:t(m.status,10)}));if(mm.length)o.missoes=mm;
+  if(typeof e.meta==='string')o.meta=t(e.meta,80);
+  if(e.cena)o.cena=t(e.cena,160);
+  if(e.combate)o.combate=true;
+  o.opcoes=L(e.opcoes).slice(0,3).map(x=>t(x,40));
+  o.teste=e.teste&&typeof e.teste==='object'?{atributo:t(e.teste.atributo,10),cd:Number(e.teste.cd)||0}:null;
+  try{return JSON.stringify(o)}catch{return''}
+}
+function rotaAte(c,t){
+  const a=c.lugares.find(l=>chave(l.nome)===chave(c.local));if(!a)return null;
+  const k=chave(t),b=c.lugares.filter(l=>l!==a&&chave(l.nome).length>=3&&k.includes(chave(l.nome))).sort((x,y)=>chave(y.nome).length-chave(x.nome).length)[0];
+  if(!b)return null;
+  const viz=l=>c.lugares.filter(o=>o!==l&&(l.liga.some(v=>chave(v)===chave(o.nome))||o.liga.some(v=>chave(v)===chave(l.nome))));
+  const prev=new Map([[a,null]]),q=[a];
+  while(q.length){const x=q.shift();if(x===b)break;for(const y of viz(x))if(!prev.has(y)){prev.set(y,x);q.push(y)}}
+  if(!prev.has(b))return{dest:b,rota:null};
+  const rota=[];for(let x=b;x;x=prev.get(x))rota.unshift(x.nome);
+  return{dest:b,rota};
+}
+function conferir(c,narr,e,fala,off){
+  try{
+    if(!off){const an=ANACRO[c.temaId]?.exec(chave(narr));if(an&&!chave(fala&&fala.r==='j'?fala.t||'':'').includes(an[0]))return[`A narração cita "${an[0]}", que não existe nesta época e neste cenário. Reescreva a cena sem isso, mantendo o resto igual.`]}
+    if(off||c.luta||!c.local)return[];
+    const P=[],L0=chave(c.local),L1=e.local?chave(txt(e.local,40)):L0,meta=metaViva(c),kn=chave(fala&&fala.r==='j'?fala.t||'':'');
+    if(meta&&L1!==L0){
+      const r=rotaAte(c,meta);
+      if(r&&r.rota&&!r.rota.some(n=>chave(n)===L1))P.push(`O jogador declarou ir a ${r.dest.nome} (trajeto: ${r.rota.join(' → ')}), mas você o colocou em "${txt(e.local,40)}", fora do trajeto. Mantenha-o no trajeto até o destino; só interrompa por um evento forte da própria cena.`);
+      else if(!r&&!c.lugares.some(l=>chave(l.nome)===L1)&&!citaLugar(meta,e.local))P.push(`O jogador declarou o objetivo "${meta}" e você o parou em "${txt(e.local,40)}", um lugar novo que não é o destino dele. Leve-o ao destino que ele pediu (crie-o se ainda não existir) em vez de parar em outro lugar.`);
+    }
+    const kt=chave(narr);
+    for(const n of c.npcs){
+      if(P.length>=3)break;
+      if(n.status!=='vivo'||!n.local||chave(n.local)===L1)continue;
+      const pn=chave(n.nome).split(' ');const w=pn.find(x=>x.length>=3&&!TITULOS.has(x))||pn.filter(x=>!TITULOS.has(x)).pop()||'';
+      if(!w||kn.includes(w))continue;
+      const re=new RegExp('(?<![\\p{L}])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}])[^.!?\\n]{0,70}(disse|diz |falou|fala |pergunt|respond|olha|encara|sorri|grita|aponta|chega|entra|aparece|sussurra|resmunga|rosna|acena|balanca|estende|puxa|saca)','u');
+      if(re.test(kt)&&!(e.npcs||[]).some(x=>chave(x.nome)===chave(n.nome)&&chave(x.local||'')===L1))P.push(`${n.nome} está registrado em ${n.local}, mas você o mostra agindo em ${txt(e.local||c.local,40)}. Mantenha-o onde está, ou narre como ele chegou aqui e informe o novo lugar em npcs[].local.`);
+    }
+    return P.slice(0,3);
+  }catch{return[]}
+}
+
 function regrasPartes(criacao=true){
   const cheio=sistemasCheio();
   const fixo=`Você é o mestre de um RPG de mesa em texto, em português do Brasil.
+REGRAS DE OURO (prioridade máxima, sempre): 1) Toda resposta tem a narração, depois uma linha só com @@@ e o JSON da ficha, sempre com "cena", "opcoes" e "teste". 2) Leia a [CHECAGEM DO APP] no fim da mensagem: ela diz onde o jogador está, onde cada NPC está, qual é a situação e o que ele pediu; respeite tudo. 3) O jogador decide o caminho; nunca o conduza nem troque o destino dele. 4) Nunca contradiga o que já foi narrado e nunca mova um NPC sem narrar o deslocamento. 5) Resolva só o que o jogador fez; não decida ações dele.
 MUNDO: ${g.mundo}
 PERSONAGEM: ${g.nome}. ${g.conceito}
 ATRIBUTOS: ${ATR.map((a,i)=>a+' +'+g.atr[i]).join(', ')}
@@ -461,6 +577,7 @@ COMO MESTRAR:
 - FATOS DO APP: linhas [AÇÃO DO APP] e [EVENTO DO MUNDO] já foram resolvidas pelo código (item usado, viagem, sono, fome, evento). Narre exatamente o que dizem, sem inventar resultado e sem mudar números. O app percebe sozinho quando o jogador come, dorme ou usa curativo e já resolve: só narre, sem repetir vida_delta, ganhou, perdeu nem horas por isso. O app já aplica penalidades de fome, cansaço e ferimento nos testes: não as coloque em "mods".
 - COMBATE É NARRATIVO: quando uma luta começar, informe "combate". O jogador descreve livremente como luta (postura, mira, respiração, apoio, terreno, improviso). Leia isso e peça UM teste por rodada, com o atributo adequado e "mods" que reflitam exatamente o que ele descreveu (bem apoiado +1, respiração controlada +1, sem cobertura -1, pressa -1). Valorize planos criativos e bem descritos; ação vaga rende menos. No teste da luta preencha tipo (ataque|defesa|fuga|outro), alvo (nome do inimigo) e efeito (leve|normal|forte: o quanto o plano descrito machucaria se der certo). Pare ANTES do resultado. O app rola o d20, o contra-ataque dos inimigos, o dano e a vida, e devolve [RESULTADO DA LUTA]: narre golpe, reação e contra-ataque de forma vívida e exatamente conforme esse resultado, sem números e sem vida_delta.
 - A NARRAÇÃO MANDA: tudo que você narrar que aconteceu com o personagem tem de estar na ficha deste turno. Item usado, comido ou gasto: "perdeu". Item recebido: "ganhou". Arma que ele passou a empunhar: "equipou". Ferida ou cura: vida_delta. Dormiu ou repousou: "descansou" e "horas". Mudou de lugar: "local". Não narre nada que a ficha não registre.
+- COERÊNCIA DO MUNDO (releia antes de narrar; a [CHECAGEM DO APP] no fim da mensagem traz o estado exato): (1) Respeite o objetivo declarado pelo jogador: se ele disse que vai a um lugar ou fazer algo, leve-o até lá; só interrompa por um evento forte, explique o motivo na cena, e nunca troque o destino por outro lugar nem faça parecer que ele já chegou quando não chegou. (2) Cada NPC está onde a ficha diz: nunca o coloque em outro lugar sem narrar o deslocamento dele e nunca contradiga onde alguém estava (quem estava na boca de cima não está no bar). (3) Siga o mapa e o TRAJETO informado: não invente paradas no caminho sem motivo; o personagem só muda de lugar para onde a ação dele leva. (4) Não repita nem desfaça fatos já narrados; se faltar informação, escolha o mais coerente com o que já foi dito, nunca o oposto.
 - Segunda pessoa, direto, sem markdown. NARRAÇÃO: cerca de ${curta?'90 palavras (no máximo 110)':'160 palavras (no máximo 200)'}. Use o espaço para ambiente (luz, som, cheiro, clima), reação e fala dos NPCs e o que o personagem percebe, sem recapitular nem repetir o que o jogador já sabe. Cada frase traz algo novo. ESTILO: verbos concretos e detalhes específicos, nunca genéricos (em vez de "um bar sujo", o que torna ESTE bar único: o balcão pegajoso, o rádio chiando entre duas estações). Em cada cena traga 1 ou 2 detalhes sensoriais incomuns e uma imagem ou comparação curta, sem exagero de adjetivos. O mundo reage: clima, hora, gente ao fundo, objetos fora do lugar. Varie o ritmo das frases e a abertura de cada resposta. Evite clichês ("o ar estava pesado", "um arrepio percorre a espinha"). Tom deste mundo: ${TOM[g.temaId]||TOM.livre}. Termine onde a cena naturalmente termina; não feche com pergunta nem com sugestão.
 - DIÁLOGO COM VIDA: todo NPC quer algo e fala do seu jeito (siga a "voz" guardada na memória, se houver). Nada de resposta genérica: cada fala revela vontade, medo, interesse ou mentira. Nem toda cena precisa de gancho: às vezes só há vida acontecendo. Não comece a fala com a mesma abertura da anterior.
 - OPÇÕES RÁPIDAS: em todo turno devolva "opcoes" com 3 ações curtas que o jogador pode tentar agora (até 40 caracteres, na 1ª pessoa, ex.: "Pergunto pelo carregamento"): variadas e sem apontar o caminho certo nem a missão; pelo menos uma pode ser ignorar o que está acontecendo ou fazer algo sem relação. São só atalhos: ele pode escrever qualquer outra coisa. Nunca repita o que ele acabou de fazer. Se você pedir um teste, ou se o personagem morreu, use [].
@@ -470,14 +587,17 @@ FORMATO OBRIGATÓRIO: a narração, depois uma linha só com @@@ e um JSON váli
 "lugares":[{"nome":"","desc":"curta","x":0-100,"y":0-100,"liga":["nome de lugar vizinho"],"dono":"nome exato da facção ou reino que domina o lugar, se houver"}],
 "npcs":[{"nome":"","desc":"o que o jogador sabe","atitude":-3 a 3,"local":"","objetivo":"secreto","memoria":"fato novo que este NPC guardou","status":"vivo|morto|sumido","voz":"SÓ na 1ª aparição de um NPC importante e só se o modelo for de CRIAÇÃO: jeito de falar, mania, o que quer, o que esconde (até 200 caracteres)","segredo":true só se ele esconde algo importante para a história,"favor_delta":-2 a 2 só quando o jogador faz um favor ao NPC (+, o NPC passa a dever) ou fica devendo a ele (-)}],
 "missoes":[{"titulo":"","objetivo":"","xp":20 a 80,"status":"ativa|concluida|falhou","gancho":"SÓ ao criar a missão e só se o modelo for de CRIAÇÃO: quem pede, o que está em jogo, a complicação (até 200 caracteres)"}],
-"diario":[{"pasta":"Acontecimentos|Pistas","texto":"fato curto e importante"}],
+"diario":[{"pasta":"Acontecimentos|Pistas|Compromissos","texto":"fato curto e importante. COMPROMISSOS = dívida, promessa, prazo, lealdade ou ameaça em aberto; escreva quem, quanto e até quando"}],
+"quitou":["trecho do texto de um Compromissos que acabou de ser resolvido (opcional)"],
 "opcoes":["ação curta 1","ação curta 2","ação curta 3"],
 "resumo":"resumo geral atualizado, máx. 800 caracteres",
+"meta":"objetivo imediato que o jogador declarou (aonde ir ou o que fazer), uma frase; \"\" quando ele cumprir ou desistir; omita se não mudou",
+"cena":"OBRIGATÓRIO em todo turno: situação agora em uma frase (até 200 caracteres): onde o jogador está, quem está com ele, o que está acontecendo e o que ele estava fazendo",
 "combate":omita, ou {"inimigos":[{"nome":"","vida":4 a 20,"dano":1 a 6}]} só quando uma luta começa (máx. 3 inimigos),
 "descansou":true só se o personagem dormiu ou repousou de verdade (4h ou mais),
 "horas":0 a 12 (só se a ação durou mais de 1h; omita senão),
 "teste":null ou {"atributo":"Força|Agilidade|Mente|Lábia","cd":12,"mods":[{"n":"escuro","v":-1}],"motivo":"curto","tipo":"só em luta: ataque|defesa|fuga|outro","alvo":"nome do inimigo","efeito":"leve|normal|forte","pericia":"opcional: UMA habilidade da lista HABILIDADES DO MUNDO, se o teste usa uma (ela define o atributo)"}}
-Omita o que não mudou; "teste" e "opcoes" são obrigatórios. Na primeira cena crie 3 a 5 lugares ligados (x e y espalhados) e uma missão. Vida 0: narre a morte.
+Omita o que não mudou; "teste" e "opcoes" são obrigatórios. Na primeira cena crie 3 a 5 lugares ligados (x e y espalhados) e uma missão que o jogador pode aceitar ou ignorar. Vida 0: narre a morte.
 VIDA: "vida_delta" é só o que acontece NESTE turno. Negativo fere, positivo cura. O que já foi aplicado não se repete. Curativo, remédio ou tratamento estanca o ferimento e dá vida (+1 a +4); nunca desconte vida por um ferimento já tratado.`;
   const due=(g.passos||0)%4===0;
   const extra=(cheio?'\nCAMPOS EXTRAS DO JSON (opcionais, no mesmo objeto): '+`"faccoes":[{"nome":"","heat_delta":-3 a 3,"nota":"o que sabe/quer","rep_delta":-2 a 2}],"props":[{"nome":"","tipo":"esconderijo|negócio|depósito","local":"","seg":0-3,"desc":"curta"}],"equipe":[{"nome":"","vida_max":8,"vida_delta":0,"equip":["item"],"ordem":"","local":"","sair":false}]`+`
@@ -510,17 +630,19 @@ function aplicar(c,e){
   for(const n of lista(e.npcs).slice(0,10)){
     const nome=txt(n.nome,40);if(!nome)continue;
     let a=c.npcs.find(o=>chave(o.nome)===chave(nome));
+    if(!a){const tk=palavrasNome(nome);if(tk.length)a=c.npcs.find(o=>{const to=palavrasNome(o.nome);return to.length&&(to.every(w=>tk.includes(w))||tk.every(w=>to.includes(w)))&&(!o.local||!n.local||chave(o.local)===chave(txt(n.local,220)))})}
     if(!a){a={nome,desc:'',atitude:0,local:'',objetivo:'',status:'vivo',memoria:[]};c.npcs.push(a);avisos.push('Novo contato: '+nome)}
     for(const k of['desc','local','objetivo'])if(n[k])a[k]=txt(n[k],220);
     if(n.atitude!=null)a.atitude=lim(n.atitude,-3,3);
     if(['vivo','morto','sumido'].includes(n.status))a.status=n.status;
     if(n.memoria)a.memoria=[...a.memoria,txt(n.memoria,180)];if(n.voz&&!a.voz)a.voz=txt(n.voz,220);if(n.segredo===true)a.segredo=true;{const fd=lim(n.favor_delta,-2,2);if(fd){a.favor=lim((a.favor||0)+fd,-3,3);avisos.push(a.favor>0?`${nome} te deve ${a.favor} favor(es)`:a.favor<0?`Você deve ${-a.favor} favor(es) a ${nome}`:`Favores com ${nome} quitados`)}}
   }
-  for(const item of lista(e.perdeu)){const i=c.inv.findIndex(v=>chave(v)===chave(item));if(i>=0){if(tipoUso(c.inv[i])==='comida'){c.fome=Math.max(0,c.fome-4);c.inan=0}avisos.push('Perdeu: '+c.inv[i]);c.inv.splice(i,1)}}
+  for(const item of lista(e.perdeu)){const i=achaItem(c.inv,item);if(i>=0){if(tipoUso(c.inv[i])==='comida'){c.fome=Math.max(0,c.fome-4);c.inan=0}avisos.push('Perdeu: '+c.inv[i]);c.inv.splice(i,1)}}
   for(const item of lista(e.ganhou).slice(0,10)){const v=txt(item,50);if(v&&ANACRO[c.temaId]?.test(chave(v))){avisos.push('Fora da época, ignorado: '+v);continue}if(v&&c.inv.length<60){c.inv.push(v);avisos.push('Ganhou: '+v)}}
-  if(e.equipou){const v=txt(e.equipou,50),i=c.inv.findIndex(x=>chave(x)===chave(v));if(i>=0){if(c.arma!==c.inv[i]){c.arma=c.inv[i];avisos.push('Equipou: '+c.arma)}}else if(v&&c.inv.length<60&&!ANACRO[c.temaId]?.test(chave(v))){c.inv.push(v);c.arma=v;avisos.push('Equipou: '+v)}}
+  if(e.equipou){const v=txt(e.equipou,50),i=achaItem(c.inv,v);if(i>=0){if(c.arma!==c.inv[i]){c.arma=c.inv[i];avisos.push('Equipou: '+c.arma)}}else if(v&&c.inv.length<60&&!ANACRO[c.temaId]?.test(chave(v))){c.inv.push(v);c.arma=v;avisos.push('Equipou: '+v)}}
   for(const f of lista(e.faccoes).slice(0,5)){
     const nome=txt(f.nome,40);if(!nome)continue;
+    if(c.temaId==='rio'&&/\b(comando vermelho|terceiro comando|amigos dos amigos|escritorio do crime|falange vermelha|cv|tcp|ada|pcc)\b/.test(chave(nome))){avisos.push('Facção real ignorada: '+nome);continue}
     let a=c.faccoes.find(o=>chave(o.nome)===chave(nome));
     if(!a){if(c.faccoes.length>=12)continue;a={nome,heat:0,nota:'',rep:0};c.faccoes.push(a)}
     if(f.nota)a.nota=txt(f.nota,160);
@@ -561,9 +683,14 @@ function aplicar(c,e){
   if(subiu>0){c.pontos+=subiu;c.vida+=2*subiu;avisos.push(`Subiu para o nível ${nivel(c)}! Distribua o ponto em Ficha.`)}
   if(e.combate&&!c.luta&&c.vida>0){const ini=lista(e.combate.inimigos).slice(0,3).map(i=>({nome:txt(i.nome,30)||'Inimigo',vida:lim(i.vida||6,4,20),vmax:lim(i.vida||6,4,20),dano:lim(i.dano||2,1,6)}));if(ini.length){c.luta={ini,rodada:0};avisos.push('Combate: '+ini.map(i=>i.nome).join(', '))}}
   const vd=c.luta&&!e.combate?0:lim(e.vida_delta,-vidaMax(c),vidaMax(c));c.vida=lim(c.vida+vd,0,vidaMax(c));if(vd)avisos.push(`Vida ${vd>0?'+':''}${vd}`);if(vd<=-3&&c.vida>0&&!(c.ferida>c.tempo)){c.ferida=c.tempo+2*1440;c.feridaT=c.tempo;avisos.push('Ferido: -1 nos testes por 2 dias ou até tratar')}if(vd<=-5&&c.vida>0&&Math.random()<.25)avisos.push('Osso quebrado: '+addMal(c,'Osso quebrado',3*1440,-2,'osso',['Força','Agilidade']));
-  const dd=Math.round(Number(e.dinheiro_delta)||0);if(dd){c.dinheiro=Math.max(0,c.dinheiro+dd);avisos.push(`${c.moeda} ${dd>0?'+':''}${dd}`)}
-  for(const d of lista(e.diario).slice(0,6)){const t=txt(d.texto,220);if(t&&!c.diario.some(o=>chave(o.texto)===chave(t)))c.diario.push({pasta:d.pasta==='Pistas'?'Pistas':'Acontecimentos',texto:t,local:c.local})}
-  if(typeof e.resumo==='string'&&e.resumo.trim())c.resumo=e.resumo.slice(0,1500);
+  const dd=Math.round(Number(e.dinheiro_delta)||0);if(dd){if(c.dinheiro+dd<0)c.fatos.push(`[AÇÃO DO APP] O jogador só tinha ${c.moeda} ${c.dinheiro}; faltou dinheiro para pagar ${-dd}. Narre que ele não conseguiu pagar o valor inteiro.`);c.dinheiro=Math.max(0,c.dinheiro+dd);avisos.push(`${c.moeda} ${dd>0?'+':''}${dd}`)}
+  for(const d of lista(e.diario).slice(0,6)){const t=txt(d.texto,220);if(t&&!c.diario.some(o=>chave(o.texto)===chave(t)))c.diario.push({pasta:['Pistas','Compromissos'].includes(d.pasta)?d.pasta:(RE_COMPROMISSO.test(chave(t))?'Compromissos':'Acontecimentos'),texto:t,local:c.local})}
+  for(const n of c.npcs){const tag='Favor devido a '+n.nome+':';const i=c.diario.findIndex(d=>d.pasta==='Compromissos'&&d.texto.startsWith(tag));if(n.favor<0){const t=txt(tag+' você deve '+(-n.favor)+' favor(es)',220);if(i<0)c.diario.push({pasta:'Compromissos',texto:t,local:c.local});else c.diario[i].texto=t}else if(i>=0)c.diario.splice(i,1)}
+  {const cp=c.diario.filter(d=>d.pasta==='Compromissos');if(cp.length>15)for(const d of cp.slice(0,cp.length-15))c.diario.splice(c.diario.indexOf(d),1)}
+  for(const q of lista(e.quitou).slice(0,3)){const k=chave(String(q));if(k.length>=4){const i=c.diario.findIndex(d=>d.pasta==='Compromissos'&&chave(d.texto).includes(k));if(i>=0){avisos.push('Compromisso encerrado: '+c.diario[i].texto.slice(0,50));c.diario.splice(i,1)}}}
+  if(typeof e.cena==='string'&&e.cena.trim())c.cena=txt(e.cena,220);
+  if(typeof e.meta==='string'){c.meta=txt(e.meta,160);c.metaPasso=c.passos||0}
+  if(typeof e.resumo==='string'&&e.resumo.trim()&&(c.resumo.length<200||e.resumo.length>=c.resumo.length*0.5))c.resumo=e.resumo.slice(0,1500);
   const hx=lim(e.horas,0,12);if(hx){avisos.push(...passaTempo(c,hx*60));if(e.descansou&&hx>=4)c.cansaco=0;for(let i=0;i<Math.ceil(hx/3);i++){const f=mudaClima(c);if(f)avisos.push(f)}}
   const t=e.teste;{const h=t&&habDe(c.temaId,t.pericia);if(h){t.pericia=h.n;t.atributo=h.a}}
   const mods=lista(t?.mods).slice(0,3).map(x=>({n:txt(x.n,30),v:lim(x.v,-3,3)})).filter(x=>x.n&&x.v);
@@ -575,7 +702,10 @@ function separar(text){
   let i=text.indexOf('@@@'),narr=i>=0?text.slice(0,i):text,resto=i>=0?text.slice(i+3):'';
   if(i<0){const j=text.search(/(```json)?\s*\{\s*"/);if(j>=0){narr=text.slice(0,j);resto=text.slice(j)}}
   let e=null;const bruto=resto.slice(resto.indexOf('{'),resto.lastIndexOf('}')+1);
-  for(const s of[bruto,bruto.replace(/,\s*([}\]])/g,'$1')]){try{e=JSON.parse(s);break}catch{}}
+  const limpa=s=>s.replace(/^\s*\/\/.*$/gm,'').replace(/(".*?"\s*,?)\s*\/\/[^\n]*$/gm,'$1').replace(/([{,]\s*)'([^']+)'\s*:/g,'$1"$2":').replace(/:\s*'([^'\n]*)'/g,':"$1"').replace(/,\s*([}\]])/g,'$1');
+  const fecha=s=>{let st=[],str=false,esc=false;for(const ch of s){if(str){if(esc)esc=false;else if(ch==='\\')esc=true;else if(ch==='"')str=false}else if(ch==='"')str=true;else if(ch==='{'||ch==='[')st.push(ch);else if(ch==='}'||ch===']')st.pop()}if(str)s+='"';s=s.replace(/,\s*$/,'').replace(/,?\s*"[^"]*"\s*:\s*$/,'');return s+st.reverse().map(c=>c==='{'?'}':']').join('')};
+  const ini=resto.indexOf('{'),aberto=ini>=0?resto.slice(ini).replace(/```\s*$/,''):'';
+  for(const s of[bruto,bruto.replace(/,\s*([}\]])/g,'$1'),limpa(bruto),aberto&&fecha(limpa(aberto))]){if(!s)continue;try{e=JSON.parse(s);break}catch{}}
   return{narr:narr.replace(/```/g,'').trim(),e};
 }
 const textoDado=d=>`[ROLAGEM DO APP] Teste de ${d.atributo} (${d.motivo}): d20=${d.n} + ${d.mod} = ${d.total} contra ${d.cd}. Resultado: ${d.ok?'SUCESSO':'FALHA'}${d.n===20?' CRÍTICO':d.n===1?' CRÍTICA':''}. Narre a consequência.${d.luta?' '+d.luta:''}`;
@@ -585,16 +715,18 @@ const ehOff=t=>/^\W*(off|ooc|fora do jogo|fora da historia)\b/.test(chave(t||'')
 const ultimosDanos=c=>c.hist.filter(h=>h.r==='s').slice(-2).reduce((a,h)=>a+(h.t.match(/Vida -(\d+)/g)||[]).reduce((b,m)=>b+Number(m.slice(6)),0),0);
 function corrigeOff(c,e){const dr=ultimosDanos(c);e.vida_delta=Math.max(0,Math.min(Number(e.vida_delta)||0,dr));e.horas=0;e.descansou=false;delete e.combate}
 const INSTR_OFF='[FORA DA HISTÓRIA: o jogador está falando com você, o mestre, e não com o personagem. Releia as cenas, o inventário e a ficha e verifique o que ele diz. Se ele tiver razão (você errou, interpretou mal ou foi injusto), assuma o erro numa frase curta, fora da história, e refaça a cena de modo coerente, sem repetir o que já foi aceito. Desfaça o que foi indevido pela ficha: vida devolvida com vida_delta positivo (no máximo o que foi descontado indevidamente), itens corrigidos com ganhou ou perdeu, local e NPCs corrigidos. Se ele não tiver razão, explique em uma frase o motivo e continue a cena. Não passe o tempo e não invente novas consequências.]\n';
+const TROCAS_RIO=[[/\b(smartphone|iphone|android)s?\b/gi,'celular'],[/\b(notebook|laptop)s?\b/gi,'computador'],[/\buber\b/gi,'táxi'],[/\bgps\b/gi,'mapa'],[/\bselfie\b/gi,'foto'],[/\bc[aâ]mera digital\b/gi,'câmera'],[/\bpen ?drive\b/gi,'disquete']];
+const trocaAnacro=(c,t)=>{if(c.temaId!=='rio')return t;let o=t;for(const[re,v]of TROCAS_RIO)o=o.replace(re,(m,...a)=>{const off=a[a.length-2],str=a[a.length-1];return /(^|[.!?…—"“]\s*)$/.test(str.slice(0,off))?v[0].toUpperCase()+v.slice(1):v});return o};
 const encurtar=t=>t.length>400?t.slice(0,160)+' […] '+t.slice(-220):t;
 async function narrar(op){
   const c=g,forcaS=!!(op&&op.forcarSonnet===true);
   if(!sample||ocupado)return;
   retomar=false;
   const fala=ultimaFala(),off=!!(fala&&fala.r==='j'&&ehOff(fala.t));
-  if(fala&&fala.r==='j'&&!fala.tp&&!off){fala.tp=1;const mn=minutosDe(c,fala);for(const x of passaTempo(c,mn))c.hist.push({r:'s',t:x});const f=Math.random()<mn/30?mudaClima(c):null;if(f)c.hist.push({r:'s',t:f});porTexto(c,fala);eventoMundo(c,.08*mn/30)}
+  if(fala&&fala.r==='j'&&!fala.tp&&!off){fala.tp=1;atualizaMeta(c,fala);const mn=minutosDe(c,fala);for(const x of passaTempo(c,mn))c.hist.push({r:'s',t:x});const f=Math.random()<mn/30?mudaClima(c):null;if(f)c.hist.push({r:'s',t:f});porTexto(c,fala);eventoMundo(c,.08*mn/30)}
   ocupado=true;erro='';parcial='';ctl=new AbortController();aba='mesa';desenha(true);
   const janela=c.hist.filter(h=>h.r!=='s').slice(eco?-8:-16),inteiras=janela.filter(h=>h.r==='m').slice(-2);
-  const turnos=janela.map(h=>h.r==='m'?{role:'assistant',content:inteiras.includes(h)?h.t:encurtar(h.t)}:{role:'user',content:h.r==='d'?textoDado(h.d):h.t});
+  const turnos=janela.map(h=>h.r==='m'?{role:'assistant',content:(inteiras.includes(h)?h.t:encurtar(h.t))+(h.j&&inteiras.includes(h)?'\n@@@\n'+h.j:'')}:{role:'user',content:h.r==='d'?textoDado(h.d):h.t});
   const abertura=!c.hist.some(h=>h.r==='m');
   let why=forcaS?'refeito':eco?'':motivoSonnet(c,fala,off),tier=why?'default':'quick',refeito=!!(op&&op.refeito===true);
   /* as mensagens são montadas por chamada: o texto variável diz ao modelo se ele é o de criação ou o de encenação */
@@ -604,28 +736,34 @@ async function narrar(op){
     if(msgs[msgs.length-1].role!=='user')msgs.push({role:'user',content:'Continue.'});
     if(c.fatos.length){const u=msgs[msgs.length-1];u.content='[FATOS DO APP, já resolvidos pelo código; narre exatamente]\n'+c.fatos.join('\n')+'\n\n'+u.content}
     if(off){const u=msgs[msgs.length-1];u.content=INSTR_OFF+u.content}
+    {const lc=lembreteCena(c);if(lc){const u=msgs[msgs.length-1];if(typeof u.content==='string')u.content=lc+u.content}}
     return msgs;
   };
   const snap=tirarSnap(c),n0=c.hist.length;
   try{
-    let res;
+    let res,corr=null;const ini=tier,maxT=(ini==='quick'&&!eco)?2:1;
     for(let tent=0;;tent++){
       parcial='';
-      const{text,uso}=await sample(monta(tier),{cache:false,modelTier:tier,maxTokens:2000,signal:ctl.signal,onText:({text})=>{
+      const{text,uso}=await sample((()=>{const m=monta(tier);if(corr)m.push(...corr);return m})(),{cache:false,modelTier:tier,maxTokens:2000,signal:ctl.signal,onText:({text})=>{
         parcial=text.split(/@@|```|\{\s*"/)[0].trim();
         const p=document.getElementById('parcial');
         if(p&&g===c){const r=p.parentElement;const fim=r.scrollHeight-r.scrollTop-r.clientHeight<80;p.textContent=parcial;if(fim)r.scrollTop=r.scrollHeight}
       }});
       registraUso(c,uso,tier==='quick');
-      res=separar(text);
+      res=separar(text);if(res.narr)res.narr=trocaAnacro(c,res.narr);
       /* Haiku sem resposta ou sem o bloco da ficha: uma única nova tentativa no Sonnet (não no modo econômico) */
-      if((!res.narr||!res.e)&&tier==='quick'&&!eco&&tent<2){if(tent===1){tier='default';why='falha do Haiku';refeito=true}continue}
+      if((!res.narr||!res.e)&&tier==='quick'&&tent<(eco?1:2)){if(tent===1&&!eco){tier='default';why='falha do Haiku';refeito=true}continue}
+      {const pr=(res.narr&&res.e)?conferir(c,res.narr,res.e,fala,off):[];
+       if(pr.length&&tent<maxT){
+         corr=[{role:'assistant',content:text},{role:'user',content:'[CORREÇÃO DO APP] Sua resposta tem erro de continuidade: '+pr.join(' ')+' Refaça a resposta COMPLETA (narração, linha @@@ e JSON, no mesmo formato), corrigindo isso e mantendo o resto.'}];
+         refeito=true;if(tier==='quick'&&!eco&&tent>=1){tier='default';why='correção'}
+         continue}}
       break;
     }
     const{narr,e}=res;
     if(!narr)throw{code:'empty_completion'};
     const v0=c.vida,dAntes=new Set(c.diario.map(d=>d.texto));
-    c.hist.push({r:'m',t:narr,mod:tier==='quick'?'H':'S',...(tier!=='quick'&&why?{why}:{}),...(refeito?{refeito:true}:{})});
+    c.hist.push({r:'m',t:narr,j:jCompacto(e),mod:tier==='quick'?'H':'S',...(tier!=='quick'&&why?{why}:{}),...(refeito?{refeito:true}:{})});
     c.teste=null;c.fatos=[];c.novoLugar=false;
     if(off&&e)corrigeOff(c,e);
     if(e){const av=aplicar(c,e);if(av.length)c.hist.push({r:'s',t:av.join('  ·  ')})}
@@ -803,6 +941,7 @@ function diario(){
   const guardar=()=>{const v=nota.trim();if(!v)return;g.diario.push({pasta:'Anotações',texto:v.slice(0,220)});nota='';salvar();desenha()};
   return[el('p',{class:'dim',style:'margin-bottom:12px'},'Tudo fica salvo aqui. O mestre consulta só o que tem ligação com a cena.'),
     pasta('Acontecimentos',de('Acontecimentos').map(d=>el('p',{},d.texto))),
+    pasta('Compromissos',de('Compromissos').map(d=>el('p',{},d.texto))),
     pasta('Pistas',de('Pistas').map(d=>el('p',{},d.texto))),
     pasta('Pessoas',g.npcs.filter(n=>n.memoria.length).map(n=>el('p',{},el('b',{},n.nome),': '+n.memoria.length+' lembrança(s) guardada(s)'))),
     pasta('Lugares',g.lugares.map(l=>el('p',{},el('b',{},l.nome),': '+(l.desc||'sem descrição')))),
@@ -823,7 +962,7 @@ const CLIMAS={
 const FRASE={limpo:'O tempo abre.',nublado:'O céu fecha.',chuva:'Começa a chover.',tempestade:'Uma tempestade chega.',neblina:'Uma névoa cobre tudo.',neve:'Começa a nevar.',vento:'O vento ganha força.',poeira:'Uma nuvem de poeira se levanta.',smog:'O smog engrossa.'};
 /* itens que não existiriam na época: o código barra mesmo se o mestre errar (mundo livre fica por conta do mestre) */
 const ANACRO={
-  rio:/\b(smartphone|iphone|whatsapp|internet|wifi|drone|tablet|ipad|gps|uber|facebook|instagram|youtube|notebook|laptop|pix)\b/,
+  rio:/\b(smartphone|iphone|android|whatsapp|telegram|internet|wifi|bluetooth|usb|pen ?drive|drone|tablet|ipad|gps|uber|facebook|instagram|youtube|tiktok|netflix|spotify|mp3|notebook|laptop|pix|smartwatch|playstation ?[2-5]|xbox|camera digital|tornozeleira|upp|pacificadora|selfie|emoji|qr code|bitcoin)\b/,
   fantasia:/\b(ak ?-?47|pistola|revolver|rifle|fuzil|metralhadora|escopeta|granada|municao|celular|smartphone|computador|laptop|internet|carro|moto|helicoptero|drone|taser|radio|gps|lanterna eletrica)\b/,
   mafia:/\b(ak ?-?47|celular|smartphone|computador|laptop|internet|drone|taser|gps|tablet|ipad)\b/
 };
@@ -858,14 +997,15 @@ function painelConsumo(){
   return d;
 }
 /* modo automático: o Sonnet entra só onde o jogo muda de verdade (luta, negociação, percepção, começo de missão, NPC importante). O resto é encenação do Haiku. O modo econômico usa sempre o Haiku. */
-const RE_LUTA=/\b(atac\w*|golp\w*|atir\w*|dispar\w*|mato|matar|matarei|lut\w*|enfrent\w*|esfaq\w*|apunhal\w*|estrangul\w*|soco|socar|chuto|chutar|agred\w*)\b/;
+const RE_LUTA0=/\b(atac\w*|golp\w*|atir\w*|dispar\w*|mato|matar|matarei|lut\w*|enfrent\w*|esfaq\w*|apunhal\w*|estrangul\w*|soco|socar|chuto|chutar|agred\w*)\b/;
+const RE_LUTA={test:t=>RE_LUTA0.test(t)&&!/\b(sede|fome|tempo|sono|calor|moeda|lata|cansaco|saudade)\b/.test(t)};
 const RE_NEGOC=/\b(negoci\w*|barganh\w*|pechinch\w*|compr\w*|vend\w*|troc\w*|persuad\w*|convenc\w*|ameac\w*|suborn\w*|recrut\w*|contrat\w*|interrog\w*)\b/;
 const RE_PERCEP=/\b(observ\w*|exami\w*|procur\w*|investig\w*|escut\w*|vasculh\w*|olho (ao )?redor)\b/;
 const RE_FALA=/\b(fal\w*|pergunt\w*|dig\w*|respond\w*|convers\w*|peco|pedir)\b/;
 const RE_VAI=/\b(vou|ir|indo|sigo|seguir|viajo|viajar|caminho|caminhar|dirijo|entro|entrar|chego|chegar|parto|partir|volto|voltar)\b/;
 /* NPCs vivos com quem o jogador fala: os citados pelo nome; sem nome, quem está na cena se ele estiver falando */
 function npcsFalados(c,t){
-  const nomeados=c.npcs.filter(n=>n.status==='vivo'&&palavras(n.nome).some(w=>t.includes(w)));
+  const tk=new Set(chave(t).split(/[^a-z0-9]+/));const nomeados=c.npcs.filter(n=>n.status==='vivo'&&palavrasNome(n.nome).some(w=>tk.has(w)));
   if(nomeados.length||!RE_FALA.test(t)||!c.local)return nomeados;
   return c.npcs.filter(n=>n.status==='vivo'&&chave(n.local)===chave(c.local));
 }
@@ -984,8 +1124,10 @@ function usar(i){if(!podeItem())return;if(!tipoUso(g.inv[i]))return;const r=apli
 const nega=t=>/\b(nao|sem|nunca|procuro|onde|depois|antes)\b/.test(t);
 function porTexto(c,fala){
   if(c.luta)return;const tx=chave(fala.t||'');if(nega(tx))return;
-  if(/\b(durmo|dormir|vou dormir|dormir ate|descanso|vou descansar|cochilo|cochilar|passo a noite|me deito|vou deitar|vou me deitar|deito[- ]me|vou (para|pra) (a )?cama|deito (na cama|no leito|na rede|no colchao|no saco de dormir|para dormir|pra dormir|para descansar|pra descansar|e durmo)|adormeco|pego no sono)\b/.test(tx))return;
-  const k=c.inv.findIndex(i=>{const t=tipoUso(i);return((t==='comida'&&/\b(como|comer|devoro|engulo|mastigo)\b/.test(tx))||(t==='cura'&&/\b(uso|usar|aplico|aplicar|bebo|tomo|enfaixo|curo|trato)\b/.test(tx))||(t==='municao'&&/\b(recarrego|recarregar|carrego|carregar)\b/.test(tx))||(t==='arma'&&i!==c.arma&&/\b(equipo|empunho|saco|pego|desembainho|seguro|uso|troco)\b/.test(tx)))&&palavras(i).some(w=>tx.includes(w))});
+  if(/\b(dou|dar|entrego|entregar|ofereco|oferecer|empresto|jogo (pra|para)|passo (pra|para))\b/.test(tx))return;
+  const tokT=new Set(tx.split(/[^a-z0-9]+/)),citaNpc=c.npcs.some(n=>palavrasNome(n.nome).some(w=>tokT.has(w)));
+  if(/\b(dormir|vou dormir|dormir ate|vou descansar|cochilo|cochilar|passo a noite|me deito|vou deitar|vou me deitar|deito[- ]me|vou (para|pra) (a )?cama|deito (na cama|no leito|na rede|no colchao|no saco de dormir|para dormir|pra dormir|para descansar|pra descansar|e durmo)|adormeco|pego no sono)\b/.test(tx))return;
+  const k=c.inv.findIndex(i=>{const t=tipoUso(i);return((t==='comida'&&/\b(como|comer|devoro|engulo|mastigo)\b/.test(tx))||(t==='cura'&&!citaNpc&&/\b(uso|usar|aplico|aplicar|bebo|tomo|enfaixo|curo|trato)\b/.test(tx))||(t==='municao'&&/\b(recarrego|recarregar|carrego|carregar)\b/.test(tx))||(t==='arma'&&i!==c.arma&&/\b(equipo|empunho|saco|pego|desembainho|seguro|uso|troco)\b/.test(tx)))&&palavras(i).some(w=>tx.includes(w))});
   if(k>=0){const r=aplicaItem(c,k);c.fatos.push('[AÇÃO DO APP] '+r.t);c.hist.push({r:'s',t:r.s})}
 }
 const estadoCorpo=c=>{const L=[];if(c.fome>=6)L.push(c.fome>=9?'faminto, fraco':'com fome');if(c.cansaco>=6)L.push(c.cansaco>=9?'esgotado, quase caindo':'cansado');if(c.ferida>c.tempo)L.push('ferido');for(const m of c.males||[])L.push(m.nome.toLowerCase());return L.length?'. ESTADO DO CORPO (deixe transparecer na cena, sem citar números): '+L.join('; '):''};
@@ -1445,7 +1587,7 @@ const TOM={
 
 /* ===== SISTEMAS EXTRAS (tudo no código): sono com hora, esconderijo, reputação, perícias, armas, males, veículo, favores, resumo ===== */
 const REP=['Inimigo jurado','Mal visto','Desconfiado','Neutro','Respeitado','Aliado','Leal'];
-const RE_DORME=/\b(durmo|dormir|vou dormir|dormir ate|descanso|vou descansar|cochilo|cochilar|passo a noite|me deito|vou deitar|vou me deitar|deito[- ]me|vou (para|pra) (a )?cama|deito (na cama|no leito|na rede|no colchao|no saco de dormir|para dormir|pra dormir|para descansar|pra descansar|e durmo)|adormeco|pego no sono)\b/;
+const RE_DORME=/\b(dormir|vou dormir|dormir ate|vou descansar|cochilo|cochilar|passo a noite|me deito|vou deitar|vou me deitar|deito[- ]me|vou (para|pra) (a )?cama|deito (na cama|no leito|na rede|no colchao|no saco de dormir|para dormir|pra dormir|para descansar|pra descansar|e durmo)|adormeco|pego no sono)\b/;
 let sonoAberto=false;
 const bufProp={};
 
