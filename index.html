@@ -497,7 +497,7 @@ function lembreteCena(c){
   const fora=viv.filter(n=>!aqui.includes(n.nome)).slice(-10).map(n=>`${n.nome} (${n.local||'local desconhecido'})`);
   return `[CHECAGEM DO APP, releia antes de narrar] O jogador está em: ${c.local||'indefinido'}.${c.cena?' SITUAÇÃO ATUAL (sua anotação do turno anterior): '+c.cena:''} NPCs aqui: ${aqui.join(', ')||'nenhum registrado'}. NPCs em outros lugares, onde continuam a menos que a cena mostre o deslocamento deles: ${fora.join('; ')||'nenhum'}.`
     +(meta?` OBJETIVO DECLARADO PELO JOGADOR: "${meta}". Leve-o a isso: interrompa só por um evento forte, explique o motivo na cena, e nunca troque o destino por outro lugar nem diga que ele chegou se não chegou.`:'')
-    +trajetoTxt(c,(meta||'')+' '+((ult&&ult.t)||''))+'\n\n';
+    +(c.luta?' LUTA EM CURSO: narre em 40 a 70 palavras, só ação e consequência, sem descrever ambiente. O ataque é feito pela mira do app: não resolva ataques digitados.':'')+trajetoTxt(c,(meta||'')+' '+((ult&&ult.t)||''))+'\n\n';
 }
 
 /* ===== CONFERÊNCIA DE CONTINUIDADE: o código lê a resposta do mestre antes de aceitar; se achar erro, pede correção ===== */
@@ -568,17 +568,17 @@ COMO MESTRAR:
 - Neutro: sem favorecer nem suavizar. Falha custa caro; o personagem pode morrer.
 - Mundo vivo: NPCs têm objetivo, memória e vontade própria, agem sem o jogador e lembram o que ele fez.
 - Não decida falas, pensamentos ou ações do personagem. Ele só declara o que tenta; resultado, item ou poder inventado não vale.
-- Teste só quando houver risco: pare ANTES do resultado. O app rola os dados; nunca invente rolagem e respeite o resultado. cd 8 fácil, 12 médio, 15 difícil, 18 muito difícil.
+- Teste só quando houver risco: pare ANTES do resultado. O app rola os dados; nunca invente rolagem e respeite o resultado. cd 8 fácil, 12 médio, 15 difícil, 18 muito difícil. A MAIORIA dos testes deve ficar entre 8 e 12; reserve 15+ para o realmente arriscado. Recompense plano bem descrito, preparo, ferramenta certa e ajuda com +1 a +3 em \"mods\" (use o espaço dos mods para isso, não suba a cd).
 - LIBERDADE TOTAL: o jogador decide o caminho, sempre. Ele pode fazer qualquer coisa que o personagem faria: ignorar missões, atacar quem não devia, ir embora, explorar, trair, não fazer nada. Nunca o conduza, nunca force a história de volta ao trilho e nunca sugira o que fazer. O mundo reage às escolhas com consequências reais, boas ou ruins. Ações inesperadas valem se forem plausíveis; só peça teste quando houver risco real.
 - MISSÕES são ofertas do mundo, não obrigações: crie quando a história pedir, mas ele escolhe se segue, adia ou ignora. Se largar uma, o mundo segue sem ele (o NPC desiste, o prazo vence, outro resolve). Conclua só se o objetivo foi cumprido em cena.
 - Em todo teste, avalie o contexto (ferramentas do inventário, local, equipe, ferimentos, pressa, preparo, ajuda) e liste até 3 fatores em "mods", cada um de -3 a +3 e com nome curto. Só inclua o que realmente se aplica. A cd mede a dificuldade da tarefa; "mods" mede a situação do personagem. Não conte a mesma coisa nos dois.
 - ÉPOCA: respeite rigorosamente a época, a tecnologia e os costumes do mundo. Itens, armas, tecnologia ou poderes que não existiriam ali não aparecem, nem por busca, sorte ou teste: narre que não existem e nunca os coloque em "ganhou". Se o jogador pedir algo fora da época, ele não consegue.
 - TEMPO E CLIMA são controlados pelo app (veja a memória): use-os na narração (luz, frio, chuva, ruas vazias, lojas abertas ou fechadas) e nunca os altere. O app já conta o tempo de cada ação (conversa: poucos minutos; ação comum: 5; busca: 10; deslocamento: 15), então não some tempo por conta própria; só informe "horas" se algo durar mais de 1 hora (viagem, descanso, espera).
 - FATOS DO APP: linhas [AÇÃO DO APP] e [EVENTO DO MUNDO] já foram resolvidas pelo código (item usado, viagem, sono, fome, evento). Narre exatamente o que dizem, sem inventar resultado e sem mudar números. O app percebe sozinho quando o jogador come, dorme ou usa curativo e já resolve: só narre, sem repetir vida_delta, ganhou, perdeu nem horas por isso. O app já aplica penalidades de fome, cansaço e ferimento nos testes: não as coloque em "mods".
-- COMBATE É NARRATIVO: quando uma luta começar, informe "combate". O jogador descreve livremente como luta (postura, mira, respiração, apoio, terreno, improviso). Leia isso e peça UM teste por rodada, com o atributo adequado e "mods" que reflitam exatamente o que ele descreveu (bem apoiado +1, respiração controlada +1, sem cobertura -1, pressa -1). Valorize planos criativos e bem descritos; ação vaga rende menos. No teste da luta preencha tipo (ataque|defesa|fuga|outro), alvo (nome do inimigo) e efeito (leve|normal|forte: o quanto o plano descrito machucaria se der certo). Pare ANTES do resultado. O app rola o d20, o contra-ataque dos inimigos, o dano e a vida, e devolve [RESULTADO DA LUTA]: narre golpe, reação e contra-ataque de forma vívida e exatamente conforme esse resultado, sem números e sem vida_delta.
+- COMBATE É NARRATIVO: quando uma luta começar, informe "combate". O jogador descreve livremente como luta (postura, mira, respiração, apoio, terreno, improviso). Leia isso e peça UM teste por rodada, com o atributo adequado e "mods" que reflitam exatamente o que ele descreveu (bem apoiado +1, respiração controlada +1, sem cobertura -1, pressa -1). Valorize planos criativos e bem descritos; ação vaga rende menos. No teste da luta preencha tipo (ataque|defesa|fuga|outro), alvo (nome do inimigo) e efeito (leve|normal|forte: o quanto o plano descrito machucaria se der certo). Pare ANTES do resultado. O app rola o d20, o contra-ataque dos inimigos, o dano e a vida, e devolve [RESULTADO DA LUTA]: narre golpe, reação e contra-ataque exatamente conforme esse resultado, sem números e sem vida_delta. EM COMBATE seja ENXUTO: 40 a 70 palavras por resposta, frases curtas e secas, só ataque, reação e consequência (sem ambiente, sem recapitular, sem falas longas). Respeite 20 e 1 naturais: crítico de sucesso e crítico de falha têm efeitos claros e fortes. O estilo detalhado vale fora da luta. EM COMBATE o ATAQUE é resolvido pelo app por mira em partes do corpo, com porcentagem (cabeça, tronco, braços, pernas): NÃO peça teste de ataque e não resolva ataques por conta própria. Você recebe [ATAQUE MIRADO DO APP]: narre o efeito na parte atingida (cabeça atordoa, braços desarmam, pernas aleijam, tronco fere). Se o jogador digitar um ataque, diga em 1 frase que ele se prepara e que o golpe é feito pela mira, sem contar acerto nem dano. Em combate só peça teste para ação que não seja ataque (tipo outro ou fuga).
 - A NARRAÇÃO MANDA: tudo que você narrar que aconteceu com o personagem tem de estar na ficha deste turno. Item usado, comido ou gasto: "perdeu". Item recebido: "ganhou". Arma que ele passou a empunhar: "equipou". Ferida ou cura: vida_delta. Dormiu ou repousou: "descansou" e "horas". Mudou de lugar: "local". Não narre nada que a ficha não registre.
 - COERÊNCIA DO MUNDO (releia antes de narrar; a [CHECAGEM DO APP] no fim da mensagem traz o estado exato): (1) Respeite o objetivo declarado pelo jogador: se ele disse que vai a um lugar ou fazer algo, leve-o até lá; só interrompa por um evento forte, explique o motivo na cena, e nunca troque o destino por outro lugar nem faça parecer que ele já chegou quando não chegou. (2) Cada NPC está onde a ficha diz: nunca o coloque em outro lugar sem narrar o deslocamento dele e nunca contradiga onde alguém estava (quem estava na boca de cima não está no bar). (3) Siga o mapa e o TRAJETO informado: não invente paradas no caminho sem motivo; o personagem só muda de lugar para onde a ação dele leva. (4) Não repita nem desfaça fatos já narrados; se faltar informação, escolha o mais coerente com o que já foi dito, nunca o oposto.
-- Segunda pessoa, direto, sem markdown. NARRAÇÃO: cerca de ${curta?'90 palavras (no máximo 110)':'160 palavras (no máximo 200)'}. Use o espaço para ambiente (luz, som, cheiro, clima), reação e fala dos NPCs e o que o personagem percebe, sem recapitular nem repetir o que o jogador já sabe. Cada frase traz algo novo. ESTILO: verbos concretos e detalhes específicos, nunca genéricos (em vez de "um bar sujo", o que torna ESTE bar único: o balcão pegajoso, o rádio chiando entre duas estações). Em cada cena traga 1 ou 2 detalhes sensoriais incomuns e uma imagem ou comparação curta, sem exagero de adjetivos. O mundo reage: clima, hora, gente ao fundo, objetos fora do lugar. Varie o ritmo das frases e a abertura de cada resposta. Evite clichês ("o ar estava pesado", "um arrepio percorre a espinha"). Tom deste mundo: ${TOM[g.temaId]||TOM.livre}. Termine onde a cena naturalmente termina; não feche com pergunta nem com sugestão.
+- Segunda pessoa, direto, sem markdown. NARRAÇÃO: cerca de ${curta?'90 palavras (no máximo 110)':'160 palavras (no máximo 200)'} (em combate, só 40 a 70). Use o espaço para ambiente (luz, som, cheiro, clima), reação e fala dos NPCs e o que o personagem percebe, sem recapitular nem repetir o que o jogador já sabe. Cada frase traz algo novo. ESTILO: verbos concretos e detalhes específicos, nunca genéricos (em vez de "um bar sujo", o que torna ESTE bar único: o balcão pegajoso, o rádio chiando entre duas estações). Em cada cena traga 1 ou 2 detalhes sensoriais incomuns e uma imagem ou comparação curta, sem exagero de adjetivos. O mundo reage: clima, hora, gente ao fundo, objetos fora do lugar. Varie o ritmo das frases e a abertura de cada resposta. Evite clichês ("o ar estava pesado", "um arrepio percorre a espinha"). Tom deste mundo: ${TOM[g.temaId]||TOM.livre}. Termine onde a cena naturalmente termina; não feche com pergunta nem com sugestão.
 - DIÁLOGO COM VIDA: todo NPC quer algo e fala do seu jeito (siga a "voz" guardada na memória, se houver). Nada de resposta genérica: cada fala revela vontade, medo, interesse ou mentira. Nem toda cena precisa de gancho: às vezes só há vida acontecendo. Não comece a fala com a mesma abertura da anterior.
 - OPÇÕES RÁPIDAS: em todo turno devolva "opcoes" com 3 ações curtas que o jogador pode tentar agora (até 40 caracteres, na 1ª pessoa, ex.: "Pergunto pelo carregamento"): variadas e sem apontar o caminho certo nem a missão; pelo menos uma pode ser ignorar o que está acontecendo ou fazer algo sem relação. São só atalhos: ele pode escrever qualquer outra coisa. Nunca repita o que ele acabou de fazer. Se você pedir um teste, ou se o personagem morreu, use [].
 
@@ -681,7 +681,7 @@ function aplicar(c,e){
   }
   const subiu=nivel(c)-antes;
   if(subiu>0){c.pontos+=subiu;c.vida+=2*subiu;avisos.push(`Subiu para o nível ${nivel(c)}! Distribua o ponto em Ficha.`)}
-  if(e.combate&&!c.luta&&c.vida>0){const ini=lista(e.combate.inimigos).slice(0,3).map(i=>({nome:txt(i.nome,30)||'Inimigo',vida:lim(i.vida||6,4,20),vmax:lim(i.vida||6,4,20),dano:lim(i.dano||2,1,6)}));if(ini.length){c.luta={ini,rodada:0};avisos.push('Combate: '+ini.map(i=>i.nome).join(', '))}}
+  if(e.combate&&!c.luta&&c.vida>0){const ini=lista(e.combate.inimigos).slice(0,3).map(i=>({nome:txt(i.nome,30)||'Inimigo',vida:lim(i.vida||6,4,20),vmax:lim(i.vida||6,4,20),dano:lim(i.dano||2,1,6)}));{const vistos={};for(const x of ini){const k=chave(x.nome);vistos[k]=(vistos[k]||0)+1;if(vistos[k]>1)x.nome+=' '+vistos[k]}}if(ini.length){c.luta={ini,rodada:0};avisos.push('Combate: '+ini.map(i=>i.nome).join(', '))}}
   const vd=c.luta&&!e.combate?0:lim(e.vida_delta,-vidaMax(c),vidaMax(c));c.vida=lim(c.vida+vd,0,vidaMax(c));if(vd)avisos.push(`Vida ${vd>0?'+':''}${vd}`);if(vd<=-3&&c.vida>0&&!(c.ferida>c.tempo)){c.ferida=c.tempo+2*1440;c.feridaT=c.tempo;avisos.push('Ferido: -1 nos testes por 2 dias ou até tratar')}if(vd<=-5&&c.vida>0&&Math.random()<.25)avisos.push('Osso quebrado: '+addMal(c,'Osso quebrado',3*1440,-2,'osso',['Força','Agilidade']));
   const dd=Math.round(Number(e.dinheiro_delta)||0);if(dd){if(c.dinheiro+dd<0)c.fatos.push(`[AÇÃO DO APP] O jogador só tinha ${c.moeda} ${c.dinheiro}; faltou dinheiro para pagar ${-dd}. Narre que ele não conseguiu pagar o valor inteiro.`);c.dinheiro=Math.max(0,c.dinheiro+dd);avisos.push(`${c.moeda} ${dd>0?'+':''}${dd}`)}
   for(const d of lista(e.diario).slice(0,6)){const t=txt(d.texto,220);if(t&&!c.diario.some(o=>chave(o.texto)===chave(t)))c.diario.push({pasta:['Pistas','Compromissos'].includes(d.pasta)?d.pasta:(RE_COMPROMISSO.test(chave(t))?'Compromissos':'Acontecimentos'),texto:t,local:c.local})}
@@ -695,7 +695,8 @@ function aplicar(c,e){
   const t=e.teste;{const h=t&&habDe(c.temaId,t.pericia);if(h){t.pericia=h.n;t.atributo=h.a}}
   const mods=lista(t?.mods).slice(0,3).map(x=>({n:txt(x.n,30),v:lim(x.v,-3,3)})).filter(x=>x.n&&x.v);
   {const pk=chave(txt(t?.pericia,24)),pp=c.per?.[pk];if(pp){const b=Math.min(3,Math.floor(pp.u/4));if(b)mods.push({n:'perícia '+pp.n,v:b})}}mods.push(...penalidades(c,t?.atributo));const sit=lim(mods.reduce((a,x)=>a+x.v,0),-4,4);
-  c.teste=t&&ATR.includes(t.atributo)&&Number.isFinite(Number(t.cd))&&c.vida>0?{atributo:t.atributo,cd:lim(t.cd,5,25),mods,sit,motivo:txt(t.motivo,120),pericia:txt(t.pericia,24),tipo:['ataque','defesa','fuga','outro'].includes(t.tipo)?t.tipo:(c.luta?'ataque':'outro'),alvo:txt(t.alvo,30),efeito:['leve','normal','forte'].includes(t.efeito)?t.efeito:'normal'}:null;
+  c.teste=t&&ATR.includes(t.atributo)&&Number.isFinite(Number(t.cd))&&c.vida>0?{atributo:t.atributo,cd:lim(Number(t.cd)-Math.min(2,Math.floor(Number(t.cd)/5)),5,22),mods,sit,motivo:txt(t.motivo,120),pericia:txt(t.pericia,24),tipo:['ataque','defesa','fuga','outro'].includes(t.tipo)?t.tipo:(c.luta?'ataque':'outro'),alvo:txt(t.alvo,30),efeito:['leve','normal','forte'].includes(t.efeito)?t.efeito:'normal'}:null;
+  if(c.teste&&c.luta&&c.teste.tipo==='ataque')c.teste=null;
   return avisos;
 }
 function separar(text){
@@ -708,7 +709,7 @@ function separar(text){
   for(const s of[bruto,bruto.replace(/,\s*([}\]])/g,'$1'),limpa(bruto),aberto&&fecha(limpa(aberto))]){if(!s)continue;try{e=JSON.parse(s);break}catch{}}
   return{narr:narr.replace(/```/g,'').trim(),e};
 }
-const textoDado=d=>`[ROLAGEM DO APP] Teste de ${d.atributo} (${d.motivo}): d20=${d.n} + ${d.mod} = ${d.total} contra ${d.cd}. Resultado: ${d.ok?'SUCESSO':'FALHA'}${d.n===20?' CRÍTICO':d.n===1?' CRÍTICA':''}. Narre a consequência.${d.luta?' '+d.luta:''}`;
+const textoDado=d=>d.vats?vatsTxt(d):`[ROLAGEM DO APP] Teste de ${d.atributo} (${d.motivo}): d20=${d.n} + ${d.mod} = ${d.total} contra ${d.cd}. Resultado: ${d.n===20?'SUCESSO CRÍTICO':d.n===1?'FALHA CRÍTICA':d.ok?'SUCESSO':'FALHA'}${!d.ok&&d.n!==1&&d.total>=d.cd-2?' (POR POUCO: narre um êxito parcial com custo ou complicação, não um fracasso total)':''}.${d.n===20?' 20 NATURAL: vá ALÉM do pedido, com um ganho extra claro e específico (vantagem, informação, golpe devastador, impressionar); não seja tímido.':d.n===1?' 1 NATURAL: algo dá MUITO errado, uma complicação grave e específica (arma trava, escorrega, alerta alguém, perde algo); nunca suavize para um erro leve.':''} Narre a consequência.${d.luta?' '+d.luta+' NARRE CURTO: 40 a 70 palavras, só golpe, reação e consequência.':''}`;
 
 /* FORA DA HISTÓRIA: o jogador escreve "(Off: ...)" e fala com o mestre para corrigir um erro. Não passa tempo, não vale como ação, e o app só devolve vida até o dano recente. */
 const ehOff=t=>/^\W*(off|ooc|fora do jogo|fora da historia)\b/.test(chave(t||''));
@@ -744,7 +745,7 @@ async function narrar(op){
     let res,corr=null;const ini=tier,maxT=(ini==='quick'&&!eco)?2:1;
     for(let tent=0;;tent++){
       parcial='';
-      const{text,uso}=await sample((()=>{const m=monta(tier);if(corr)m.push(...corr);return m})(),{cache:false,modelTier:tier,maxTokens:2000,signal:ctl.signal,onText:({text})=>{
+      const{text,uso}=await sample((()=>{const m=monta(tier);if(corr)m.push(...corr);return m})(),{cache:false,modelTier:tier,maxTokens:c.luta?1300:2000,signal:ctl.signal,onText:({text})=>{
         parcial=text.split(/@@|```|\{\s*"/)[0].trim();
         const p=document.getElementById('parcial');
         if(p&&g===c){const r=p.parentElement;const fim=r.scrollHeight-r.scrollTop-r.clientHeight<80;p.textContent=parcial;if(fim)r.scrollTop=r.scrollHeight}
@@ -816,6 +817,7 @@ function enviar(){const v=rascunho.trim();if(!v||ocupado)return;
 const ultimaFala=()=>[...g.hist].reverse().find(h=>h.r!=='s');
 
 function bolha(h){
+  if(h.r==='d'&&h.d.vats){const d=h.d;return el('div',{class:'msg d'},el('div',{class:'dado',style:'font-size:.8em'},d.tipo==='defesa'?'🛡':String(d.roll)),el('div',{},d.tipo==='ataque'?`Mira ${d.em} de ${d.alvo}: ${d.pct}% · `:d.tipo==='fuga'?`Fuga: ${d.pct}% · `:'Defesa. ',d.tipo==='defesa'?null:el('span',{class:d.ok?'ok':'ko'},d.crit?'Acerto crítico':d.fumble?'Erro crítico':d.ok?(d.tipo==='fuga'?'Escapou':'Acertou'):(d.tipo==='fuga'?'Não escapou':'Errou'))))}
   if(h.r==='d'){const d=h.d;return el('div',{class:'msg d'},el('div',{class:'dado'},String(d.n)),el('div',{},`${d.atributo}: dado ${d.n} + atributo ${d.base!==undefined?d.base:d.mod}${d.base!==undefined?sitTxt(d.sit):''} = ${d.total} contra ${d.cd}. `,el('span',{class:d.ok?'ok':'ko'},d.ok?'Sucesso':'Falha'),el('div',{class:'dim'},d.motivo+((d.mods||[]).length?' · '+d.mods.map(x=>`${x.n} ${x.v>0?'+':''}${x.v}`).join(', '):''))))}
   if(h.r==='m'&&h.mod)return el('div',{class:'msg m'},h.t,el('span',{class:'etq'},(h.mod==='S'?'Sonnet':'Haiku')+(h.refeito?' · refeito':'')+(h.mod==='S'&&h.why?' · '+h.why:'')));
   return el('div',{class:'msg '+(h.r==='s'?'sis':h.r)},h.t);
@@ -842,8 +844,9 @@ function acao(){
   if(g.vida<=0)return el('div',{class:'linha'},el('button',{class:'pri',onclick:reviver},'Desfazer a morte'),el('button',{onclick:()=>{g=null;desenha()}},'Aceitar o fim'));
   if(g.teste){const b=g.atr[ATR.indexOf(g.teste.atributo)]+(g.teste.sit||0),w=(g.teste.mods||[]).map(x=>`${x.n} ${x.v>0?'+':''}${x.v}`).join(', ');
     return el('div',{},w?el('p',{class:'dim',style:'margin-bottom:6px'},'Situação: '+w):null,el('button',{class:'pri grande',onclick:rolar},`Rolar d20 · ${g.teste.atributo} ${g.atr[ATR.indexOf(g.teste.atributo)]}${sitTxt(g.teste.sit||0)} = ${b>=0?'+':''}${b} contra ${g.teste.cd}`))}
-  const ops=(g.opcoes||[]).filter(Boolean);
+  const ops=g.luta?[]:(g.opcoes||[]).filter(Boolean);
   return el('div',{},
+    g.luta?painelVats():null,
     ops.length?el('div',{class:'chips'},...ops.map(o=>el('button',{class:'chip',onclick:()=>{const guarda=rascunho;rascunho=o;enviar();rascunho=guarda}},o))):null,
     el('div',{class:'linha'},
       el('textarea',{id:'acao',rows:2,maxLength:2000,value:rascunho,placeholder:'O que você faz?','aria-label':'O que você faz?',oninput:e=>rascunho=e.target.value,onkeydown:e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))enviar()}}),
@@ -1105,7 +1108,7 @@ function penalidades(c,atr){
 const podeAgir=()=>g&&!ocupado&&!rolando&&g.vida>0&&!g.teste&&!g.luta;
 const podeItem=()=>podeAgir()||(podeLuta()&&!g.teste);
 const podeLuta=()=>g&&!ocupado&&!rolando&&g.vida>0&&g.luta;
-function fato(txt_,aviso){if(g.luta){const x=lutaRodada(g,{tipo:'item'});txt_+=' '+x.t;aviso=(aviso||txt_)+'  ·  '+x.s}g.fatos.push('[AÇÃO DO APP] '+txt_);g.hist.push({r:'s',t:aviso||txt_});info=aviso||txt_;salvar();desenha()}
+function fato(txt_,aviso){if(g.luta){const x=lutaRodada(g,{tipo:'item'});txt_+=' '+x.t+' Narre em 40 a 70 palavras: ação e consequência.';aviso=(aviso||txt_)+'  ·  '+x.s}g.fatos.push('[AÇÃO DO APP] '+txt_);g.hist.push({r:'s',t:aviso||txt_});info=aviso||txt_;salvar();desenha()}
 function aplicaItem(c,i){
   const n=c.inv[i],t=tipoUso(n);
   if(t==='arma'){c.arma=n;return{t:`${c.nome} equipou: ${n}.`,s:'Equipou: '+n}}
@@ -1146,16 +1149,66 @@ function viajar(nome){
 }
 /* COMBATE NARRADO: o jogador escreve como luta; o mestre traduz em teste e mods; o código rola inimigos, dano e vida. */
 const dado=n=>Math.floor(Math.random()*n)+1;
+/* ===== COMBATE ESTILO V.A.T.S.: escolhe o inimigo e a parte do corpo, o app mostra a % e rola um d100 ===== */
+const PARTES=[{id:'cabeca',n:'Cabeça',em:'na cabeça',m:-25,f:1.5},{id:'tronco',n:'Tronco',em:'no tronco',m:15,f:1},{id:'bracos',n:'Braços',em:'nos braços',m:-10,f:.6},{id:'pernas',n:'Pernas',em:'nas pernas',m:-5,f:.6}];
+function vatsPct(c,i,P){
+  const tp=armaTipo(c.arma),hab=tp==='corpo'?Math.max(c.atr[0],c.atr[1]):c.atr[1];let p=55+5*hab;
+  if(tp==='fogo')p+=c.mun>0?10:-20;else if(tp==='dist')p+=c.mun>0?5:-20;else p+=c.arma?5:-5;
+  p+=P.m+5*penalidades(c,'Agilidade').reduce((a,x)=>a+x.v,0)+(i.stun>0?15:0);
+  return Math.max(5,Math.min(95,Math.round(p)));
+}
+const d100=()=>{const b=new Uint32Array(1);do crypto.getRandomValues(b);while(b[0]>=4294967200);return b[0]%100+1};
+function vatsAtk(c,r,al,R,S){
+  const tp=armaTipo(c.arma),P=PARTES.find(p=>p.id===r.pid)||PARTES[1];let ba=c.arma?1:0;
+  if(tp!=='corpo'){if(c.mun>0){c.mun--;ba=tp==='fogo'?3:2;if(!c.mun)R.push('Acabou a munição.')}else{ba=0;R.push(`${c.nome} está sem munição e só pode bater com a arma.`)}}
+  if(!r.ok){R.push(`${c.nome} mirou ${P.em} de ${al.nome} (${r.pct}%) e errou.${r.fumble?' ERRO CRÍTICO: o movimento saiu desastrado e deixou '+c.nome+' exposto ao contra-ataque.':''}`);S.push('Errou');return}
+  const dm=Math.max(1,Math.round((2+dado(3)-1+ba)*P.f))+(r.crit?2:0);al.vida=Math.max(0,al.vida-dm);const ef=[];
+  if(al.vida>0){
+    if(P.id==='cabeca'&&(r.crit||Math.random()<.5)){al.stun=1;ef.push('atordoado')}
+    if(P.id==='bracos'&&!al.desarmado){al.desarmado=true;al.dano=Math.max(1,Math.ceil(al.dano/2));ef.push('com o braço inutilizado (dano reduzido)')}
+    if(P.id==='pernas'&&!al.manco){al.manco=true;ef.push('manco (reage pior)')}
+  }
+  R.push(`${c.nome} acertou ${P.em} de ${al.nome} (${r.pct}%)${r.crit?' com um ACERTO CRÍTICO':''}${al.vida<=0?' e ele caiu':al.vida<=al.vmax/2?' e o deixou ferido':' de raspão'}${ef.length?'; ele ficou '+ef.join(' e '):''}.`);
+  S.push(`${al.nome} ${al.vida<=0?'caiu':'atingido'}`);
+}
+const vatsTxt=d=>`[ATAQUE MIRADO DO APP] ${d.tipo==='ataque'?`${d.quem||'O jogador'} mirou ${d.em||''} de ${d.alvo}: chance ${d.pct}%, rolagem ${d.roll}. Resultado: ${d.crit?'ACERTO CRÍTICO':d.fumble?'ERRO CRÍTICO (desastre)':d.ok?'ACERTOU':'ERROU'}.`:d.tipo==='fuga'?`Tentativa de fuga: chance ${d.pct}%, rolagem ${d.roll}. ${d.ok?'ESCAPOU':'NÃO ESCAPOU'}.`:'O jogador assumiu postura defensiva.'}${d.luta?' '+d.luta:''} NARRE CURTO: 40 a 70 palavras, só golpe, reação e consequência, mostrando o efeito na parte do corpo atingida. Não peça teste de ataque.`;
+function vats(idx,pid){
+  if(!podeLuta()||g.teste)return;const c=g,al=c.luta.ini[idx];if(!al||al.vida<=0)return;
+  const P=PARTES.find(p=>p.id===pid);if(!P)return;
+  const pct=vatsPct(c,al,P),roll=d100(),fumble=roll>=96,ok=!fumble&&roll<=pct,crit=ok&&roll<=5;
+  const r={vats:true,tipo:'ataque',quem:c.nome,alvo:al.nome,pid:P.id,parte:P.n,em:P.em,pct,roll,ok,crit,fumble,atributo:'Agilidade',motivo:`mira ${P.em} de ${al.nome}`};
+  const sl=lutaRodada(c,r);c.hist.push({r:'d',d:r});if(sl)c.hist.push({r:'s',t:sl});
+  somDado({ok,n:crit?20:fumble?1:10});vibra(crit?[90,50,90,50,200]:fumble?[350]:ok?[60]:[30,40,30]);salvar();narrar();
+}
+function vatsOutro(tipo,pct){
+  if(!podeLuta()||g.teste)return;const c=g;let roll=0,ok=true;
+  if(tipo==='fuga'){roll=d100();ok=roll<=pct}
+  const r={vats:true,tipo,quem:c.nome,ok,pct:pct||100,roll,atributo:'Agilidade',motivo:tipo==='fuga'?'tentativa de fuga':'postura defensiva'};
+  const sl=lutaRodada(c,r);c.hist.push({r:'d',d:r});if(sl)c.hist.push({r:'s',t:sl});
+  somDado({ok,n:10});salvar();narrar();
+}
+function painelVats(){
+  const c=g,vivos=c.luta.ini.map((x,i)=>[x,i]).filter(([x])=>x.vida>0),tp=armaTipo(c.arma);
+  const fp=Math.max(10,Math.min(90,40+5*c.atr[1]-10*(vivos.length-1)));
+  return el('div',{style:'margin-bottom:8px'},
+    el('p',{class:'dim',style:'margin:0 0 6px'},'Mira (V.A.T.S.) · '+(c.arma||'desarmado')+(tp!=='corpo'?' · munição '+c.mun:'')),
+    ...vivos.map(([x,i])=>el('div',{style:'margin-bottom:8px'},
+      el('div',{class:'linha',style:'justify-content:space-between;margin-bottom:4px'},el('b',{},x.nome),el('span',{class:'tag'},`vida ${x.vida}/${x.vmax}`),
+        x.stun>0?el('span',{class:'tag'},'atordoado'):null,x.manco?el('span',{class:'tag'},'manco'):null,x.desarmado?el('span',{class:'tag'},'braço ruim'):null),
+      el('div',{style:'display:grid;grid-template-columns:1fr 1fr;gap:6px'},...PARTES.map(P=>el('button',{class:'chip',onclick:()=>vats(i,P.id)},`${P.n} · ${vatsPct(c,x,P)}%`))))),
+    el('div',{class:'linha'},el('button',{onclick:()=>vatsOutro('defesa')},'Defender (+3)'),el('button',{onclick:()=>vatsOutro('fuga',fp)},`Fugir · ${fp}%`)));
+}
 function lutaRodada(c,r){
   const L=c.luta,vivos=()=>L.ini.filter(i=>i.vida>0),v0=c.vida,R=[],S=[],ag=c.atr[1];
   const al=vivos().find(i=>chave(i.nome)===chave(r.alvo||''))||vivos()[0];
-  if(r.tipo==='ataque'&&al){const tp=armaTipo(c.arma);let ba=c.arma?1:0;if(tp!=='corpo'){if(c.mun>0){c.mun--;ba=tp==='fogo'?3:2;if(!c.mun)R.push('Acabou a munição.')}else{ba=0;R.push(`${c.nome} está sem munição e só pode bater com a arma.`)}}
+  if(r.vats&&r.tipo==='ataque'&&al)vatsAtk(c,r,al,R,S);
+  if(r.tipo==='ataque'&&al&&!r.vats){const tp=armaTipo(c.arma);let ba=c.arma?1:0;if(tp!=='corpo'){if(c.mun>0){c.mun--;ba=tp==='fogo'?3:2;if(!c.mun)R.push('Acabou a munição.')}else{ba=0;R.push(`${c.nome} está sem munição e só pode bater com a arma.`)}}
     if(r.ok){const[lo,hi]={leve:[1,2],normal:[2,4],forte:[3,6]}[r.efeito]||[2,4],dm=lo+dado(hi-lo+1)-1+ba+(r.n===20?2:0);al.vida=Math.max(0,al.vida-dm);
-      R.push(`O golpe de ${c.nome} acertou ${al.nome} (efeito ${r.efeito||'normal'})${al.vida<=0?' e ele caiu':al.vida<=al.vmax/2?' e o deixou ferido'+(r.efeito==='forte'?' feio':''):' de raspão'}.`);S.push(`${al.nome} ${al.vida<=0?'caiu':'ferido'}`)}
-    else R.push(`O ataque de ${c.nome} falhou: ${al.nome} não foi atingido.`)}
+      R.push(`O golpe de ${c.nome} acertou ${al.nome} (efeito ${r.efeito||'normal'})${al.vida<=0?' e ele caiu':al.vida<=al.vmax/2?' e o deixou ferido'+(r.efeito==='forte'?' feio':''):' de raspão'}.${r.n===20?' CRÍTICO: golpe devastador, os inimigos recuam e a luta vira a seu favor.':''}`);S.push(`${al.nome} ${al.vida<=0?'caiu':'ferido'}`)}
+    else R.push(`O ataque de ${c.nome} falhou: ${al.nome} não foi atingido.${r.n===1?' FALHA CRÍTICA: o golpe saiu desastrado e deixou '+c.nome+' exposto ao contra-ataque.':''}`)}
   if(r.tipo==='fuga'&&r.ok){c.luta=null;R.push(`${c.nome} conseguiu escapar da luta.`);S.push('Escapou')}
-  if(c.luta&&vivos().length){for(const i of vivos()){const n=dado(20),dfs=10+ag+(r.tipo==='defesa'&&r.ok?3:0),tot=n+Math.floor(i.dano/2);
-    if(n===20||(n!==1&&tot>=dfs)){const dm=dado(i.dano);c.vida=Math.max(0,c.vida-dm);R.push(`${i.nome} contra-atacou e acertou ${c.nome}${dm>=4?' com força':''}.`);if(dm>=5&&Math.random()<.25&&!(c.males||[]).some(m=>m.tipo==='osso'))R.push('Osso quebrado: '+addMal(c,'Osso quebrado',3*1440,-2,'osso',['Força','Agilidade'])+'.')}else R.push(`${i.nome} contra-atacou e errou.`);if(c.vida<=0)break}}
+  if(c.luta&&vivos().length){for(const i of vivos()){if(i.stun>0){i.stun--;R.push(`${i.nome} está atordoado e não reage.`);continue}const n=dado(20),dfs=10+ag+(r.tipo==='defesa'&&r.ok?3:0)+(r.n===20||r.crit?2:0)-(r.n===1||r.fumble?3:0),tot=n+Math.floor(i.dano/2)-(i.manco?4:0);
+    if(n===20||(n!==1&&tot>=dfs)){const dm=dado(i.dano);c.vida=Math.max(0,c.vida-dm);R.push(`${i.nome} contra-atacou e acertou ${c.nome}${n===20?' em cheio (golpe crítico)':dm>=4?' com força':''}.`);if(dm>=5&&Math.random()<.25&&!(c.males||[]).some(m=>m.tipo==='osso'))R.push('Osso quebrado: '+addMal(c,'Osso quebrado',3*1440,-2,'osso',['Força','Agilidade'])+'.')}else R.push(`${i.nome} contra-atacou e errou${n===1?' feio, tropeçando na própria investida':''}.`);if(c.vida<=0)break}}
   if(c.luta&&c.vida<=0){c.luta=null;R.push(`${c.nome} caiu: vida 0.`)}
   else if(c.luta&&!vivos().length){const xp=10*L.ini.length,a=nivel(c);c.xp+=xp;const up=nivel(c)-a;if(up>0){c.pontos+=up;c.vida+=2*up}c.luta=null;R.push(`Todos os inimigos caíram (+${xp} XP).`);S.push(`+${xp} XP`)}
   if(c.vida-v0<=-3&&c.vida>0&&!(c.ferida>c.tempo)){c.ferida=c.tempo+2*1440;c.feridaT=c.tempo;S.push('Ferido')}
@@ -1833,7 +1886,7 @@ function desenha(descer){
         el('button',{'aria-pressed':String(aba==='ficha'),onclick:()=>abrir(aba==='ficha'?'mesa':'ficha')},g.pontos?'Ficha +':'Ficha')),
       el('div',{class:'barras'},barra(`Vida ${g.vida}/${vidaMax(g)}`,g.vida,vidaMax(g),'v'),barra(`Nível ${nivel(g)} · ${g.xp%100}/100 XP`,g.xp%100,100,''))),
     painel,
-    el('div',{class:'base',hidden:aba!=='mesa'},...[erro,aviso,g.luta?'Em combate: '+g.luta.ini.filter(i=>i.vida>0).map(i=>i.nome+(i.vida<=i.vmax/2?' (ferido)':'')).join(', ')+'. Descreva como você luta.':''].filter(Boolean).map(t=>el('p',{class:'aviso'},t)),faixaBackup(),acao()),
+    el('div',{class:'base',hidden:aba!=='mesa'},...[erro,aviso,g.luta?'Em combate: '+g.luta.ini.filter(i=>i.vida>0).map(i=>i.nome+(i.vida<=i.vmax/2?' (ferido)':'')).join(', ')+'. Escolha a mira abaixo ou descreva outra ação (item, conversa, movimento).':''].filter(Boolean).map(t=>el('p',{class:'aviso'},t)),faixaBackup(),acao()),
     el('nav',{},...[['mesa','Mesa'],['mapa','Mapa'],['npcs','NPCs'],['missoes','Missões'],['diario','Diário'],['base','Base']].map(([id,n])=>el('button',{'aria-pressed':String(aba===id),onclick:()=>abrir(id)},n))));
   const falas=painel.querySelectorAll('.m');
   if(aba==='mesa'&&descer&&retomar)painel.scrollTop=0;
