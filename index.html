@@ -573,7 +573,7 @@ COMO MESTRAR:
 - MISSÕES são ofertas do mundo, não obrigações: crie quando a história pedir, mas ele escolhe se segue, adia ou ignora. Se largar uma, o mundo segue sem ele (o NPC desiste, o prazo vence, outro resolve). Conclua só se o objetivo foi cumprido em cena.
 - Em todo teste, avalie o contexto (ferramentas do inventário, local, equipe, ferimentos, pressa, preparo, ajuda) e liste até 3 fatores em "mods", cada um de -3 a +3 e com nome curto. Só inclua o que realmente se aplica. A cd mede a dificuldade da tarefa; "mods" mede a situação do personagem. Não conte a mesma coisa nos dois.
 - ÉPOCA: respeite rigorosamente a época, a tecnologia e os costumes do mundo. Itens, armas, tecnologia ou poderes que não existiriam ali não aparecem, nem por busca, sorte ou teste: narre que não existem e nunca os coloque em "ganhou". Se o jogador pedir algo fora da época, ele não consegue.
-- TEMPO E CLIMA são controlados pelo app (veja a memória): use-os na narração (luz, frio, chuva, ruas vazias, lojas abertas ou fechadas) e nunca os altere. O app já conta o tempo de cada ação (conversa: poucos minutos; ação comum: 5; busca: 10; deslocamento: 15), então não some tempo por conta própria; só informe "horas" se algo durar mais de 1 hora (viagem, descanso, espera).
+- TEMPO E CLIMA são controlados pelo app (veja a memória): use-os na narração (luz, frio, ruas vazias, lojas abertas ou fechadas) e nunca os altere. Só cite chuva ou tempestade se o clima atual for esse; em outro clima não cite chuva, garoa nem chão molhado. O app já conta o tempo de cada ação (conversa: poucos minutos; ação comum: 5; busca: 10; deslocamento: 15), então não some tempo por conta própria; só informe "horas" se algo durar mais de 1 hora (viagem, descanso, espera).
 - FATOS DO APP: linhas [AÇÃO DO APP] e [EVENTO DO MUNDO] já foram resolvidas pelo código (item usado, viagem, sono, fome, evento). Narre exatamente o que dizem, sem inventar resultado e sem mudar números. O app percebe sozinho quando o jogador come, dorme ou usa curativo e já resolve: só narre, sem repetir vida_delta, ganhou, perdeu nem horas por isso. O app já aplica penalidades de fome, cansaço e ferimento nos testes: não as coloque em "mods".
 - COMBATE É NARRATIVO: quando uma luta começar, informe "combate". O jogador descreve livremente como luta (postura, mira, respiração, apoio, terreno, improviso). Leia isso e peça UM teste por rodada, com o atributo adequado e "mods" que reflitam exatamente o que ele descreveu (bem apoiado +1, respiração controlada +1, sem cobertura -1, pressa -1). Valorize planos criativos e bem descritos; ação vaga rende menos. No teste da luta preencha tipo (ataque|defesa|fuga|outro), alvo (nome do inimigo) e efeito (leve|normal|forte: o quanto o plano descrito machucaria se der certo). Pare ANTES do resultado. O app rola o d20, o contra-ataque dos inimigos, o dano e a vida, e devolve [RESULTADO DA LUTA]: narre golpe, reação e contra-ataque exatamente conforme esse resultado, sem números e sem vida_delta. EM COMBATE seja ENXUTO: 40 a 70 palavras por resposta, frases curtas e secas, só ataque, reação e consequência (sem ambiente, sem recapitular, sem falas longas). Respeite 20 e 1 naturais: crítico de sucesso e crítico de falha têm efeitos claros e fortes. O estilo detalhado vale fora da luta. EM COMBATE o ATAQUE é resolvido pelo app por mira em partes do corpo, com porcentagem (cabeça, tronco, braços, pernas): NÃO peça teste de ataque e não resolva ataques por conta própria. Você recebe [ATAQUE MIRADO DO APP]: narre o efeito na parte atingida (cabeça atordoa, braços desarmam, pernas aleijam, tronco fere). Se o jogador digitar um ataque, diga em 1 frase que ele se prepara e que o golpe é feito pela mira, sem contar acerto nem dano. Em combate só peça teste para ação que não seja ataque (tipo outro ou fuga).
 - A NARRAÇÃO MANDA: tudo que você narrar que aconteceu com o personagem tem de estar na ficha deste turno. Item usado, comido ou gasto: "perdeu". Item recebido: "ganhou". Arma que ele passou a empunhar: "equipou". Ferida ou cura: vida_delta. Dormiu ou repousou: "descansou" e "horas". Mudou de lugar: "local". Não narre nada que a ficha não registre.
@@ -729,7 +729,7 @@ async function narrar(op){
   const janela=c.hist.filter(h=>h.r!=='s').slice(eco?-8:-16),inteiras=janela.filter(h=>h.r==='m').slice(-2);
   const turnos=janela.map(h=>h.r==='m'?{role:'assistant',content:(inteiras.includes(h)?h.t:encurtar(h.t))+(h.j&&inteiras.includes(h)?'\n@@@\n'+h.j:'')}:{role:'user',content:h.r==='d'?textoDado(h.d):h.t});
   const abertura=!c.hist.some(h=>h.r==='m');
-  let why=forcaS?'refeito':eco?'':motivoSonnet(c,fala,off),tier=why?'default':'quick',refeito=!!(op&&op.refeito===true);
+  const esc=c.mestre||'auto',soH=eco||esc==='haiku';let why=forcaS?'refeito':esc==='sonnet'?'escolha sua':esc==='haiku'?'':eco?'':motivoSonnet(c,fala,off),tier=why?'default':'quick',refeito=!!(op&&op.refeito===true);
   /* as mensagens são montadas por chamada: o texto variável diz ao modelo se ele é o de criação ou o de encenação */
   const monta=tr=>{
     const[fixo,vari]=regrasPartes(tr==='default');
@@ -742,7 +742,7 @@ async function narrar(op){
   };
   const snap=tirarSnap(c),n0=c.hist.length;
   try{
-    let res,corr=null;const ini=tier,maxT=(ini==='quick'&&!eco)?2:1;
+    let res,corr=null;const ini=tier,maxT=(ini==='quick'&&!soH)?2:1;
     for(let tent=0;;tent++){
       parcial='';
       const{text,uso}=await sample((()=>{const m=monta(tier);if(corr)m.push(...corr);return m})(),{cache:false,modelTier:tier,maxTokens:c.luta?1300:2000,signal:ctl.signal,onText:({text})=>{
@@ -753,11 +753,11 @@ async function narrar(op){
       registraUso(c,uso,tier==='quick');
       res=separar(text);if(res.narr)res.narr=trocaAnacro(c,res.narr);
       /* Haiku sem resposta ou sem o bloco da ficha: uma única nova tentativa no Sonnet (não no modo econômico) */
-      if((!res.narr||!res.e)&&tier==='quick'&&tent<(eco?1:2)){if(tent===1&&!eco){tier='default';why='falha do Haiku';refeito=true}continue}
+      if((!res.narr||!res.e)&&tier==='quick'&&tent<(soH?1:2)){if(tent===1&&!soH){tier='default';why='falha do Haiku';refeito=true}continue}
       {const pr=(res.narr&&res.e)?conferir(c,res.narr,res.e,fala,off):[];
        if(pr.length&&tent<maxT){
          corr=[{role:'assistant',content:text},{role:'user',content:'[CORREÇÃO DO APP] Sua resposta tem erro de continuidade: '+pr.join(' ')+' Refaça a resposta COMPLETA (narração, linha @@@ e JSON, no mesmo formato), corrigindo isso e mantendo o resto.'}];
-         refeito=true;if(tier==='quick'&&!eco&&tent>=1){tier='default';why='correção'}
+         refeito=true;if(tier==='quick'&&!soH&&tent>=1){tier='default';why='correção'}
          continue}}
       break;
     }
@@ -831,6 +831,7 @@ function reviver(){
   g.resumo='CORREÇÃO: o personagem está VIVO; a morte narrada foi desfeita e não aconteceu. '+g.resumo.replace(/^CORREÇÃO:.*?aconteceu\. /,'');
   h.push({r:'s',t:'Morte desfeita. Escreva sua ação.'});limpaSnap(g);erro='';salvar();desenha(true);
 }
+function seletorMestre(){const k=g.mestre||'auto';return el('div',{class:'linha',style:'margin-bottom:6px;align-items:center'},el('span',{class:'dim'},'Quem responde:'),...[['auto','Auto'],['haiku','Haiku'],['sonnet','Sonnet']].map(([v,n])=>el('button',{class:k===v?'pri':'',onclick:()=>{g.mestre=v;salvar();desenha()}},n)))}
 function acao(){
   const ult=ultimaFala();
   if(rolando){const r=rolando.r;return el('div',{class:'linha',style:'flex-wrap:nowrap;justify-content:center;padding:6px 0'},
@@ -839,14 +840,15 @@ function acao(){
       el('div',{class:'dim'},rolando.fim?(r.ok?'Sucesso':'Falha')+(r.n===20?' · crítico!':r.n===1?' · falha crítica!':''):'Rolando...')))}
   if(ocupado)return el('button',{class:'grande',onclick:()=>ctl.abort()},'Parar');
   if(!sample)return el('p',{class:'aviso'},'Conecte o mestre no menu inicial (chave da API).');
-  if(!ult||ult.r!=='m')return el('div',{class:'linha'},el('button',{class:'pri',onclick:narrar},'Chamar o mestre'),
-    ult?.r==='j'?el('button',{onclick:()=>{rascunho=g.hist.pop().t;erro='';salvar();desenha(true)}},'Editar ação'):null);
+  if(!ult||ult.r!=='m')return el('div',{},seletorMestre(),el('div',{class:'linha'},el('button',{class:'pri',onclick:narrar},'Chamar o mestre'),
+    ult?.r==='j'?el('button',{onclick:()=>{rascunho=g.hist.pop().t;erro='';salvar();desenha(true)}},'Editar ação'):null));
   if(g.vida<=0)return el('div',{class:'linha'},el('button',{class:'pri',onclick:reviver},'Desfazer a morte'),el('button',{onclick:()=>{g=null;desenha()}},'Aceitar o fim'));
   if(g.teste){const b=g.atr[ATR.indexOf(g.teste.atributo)]+(g.teste.sit||0),w=(g.teste.mods||[]).map(x=>`${x.n} ${x.v>0?'+':''}${x.v}`).join(', ');
     return el('div',{},w?el('p',{class:'dim',style:'margin-bottom:6px'},'Situação: '+w):null,el('button',{class:'pri grande',onclick:rolar},`Rolar d20 · ${g.teste.atributo} ${g.atr[ATR.indexOf(g.teste.atributo)]}${sitTxt(g.teste.sit||0)} = ${b>=0?'+':''}${b} contra ${g.teste.cd}`))}
   const ops=g.luta?[]:(g.opcoes||[]).filter(Boolean);
   return el('div',{},
     g.luta?painelVats():null,
+    seletorMestre(),
     ops.length?el('div',{class:'chips'},...ops.map(o=>el('button',{class:'chip',onclick:()=>{const guarda=rascunho;rascunho=o;enviar();rascunho=guarda}},o))):null,
     el('div',{class:'linha'},
       el('textarea',{id:'acao',rows:2,maxLength:2000,value:rascunho,placeholder:'O que você faz?','aria-label':'O que você faz?',oninput:e=>rascunho=e.target.value,onkeydown:e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))enviar()}}),
@@ -955,7 +957,7 @@ function diario(){
 /* tempo e clima: tudo calculado pelo código; o mestre só recebe uma linha curta (TEMPO E CLIMA) */
 const INICIO={mafia:19*60,cyber:23*60,fantasia:17*60+30,sobrev:7*60,rio:17*60,livre:12*60};
 const CLIMAS={
-  rio:[['limpo','céu limpo',4],['nublado','nublado',3],['chuva','chuva de verão',3],['tempestade','temporal',1.5],['neblina','neblina no morro',1]],
+  rio:[['limpo','céu limpo',5],['nublado','nublado',3],['chuva','chuva de verão',2],['tempestade','temporal',1],['neblina','neblina no morro',1]],
   mafia:[['limpo','céu limpo',4],['nublado','nublado',3],['chuva','chuva',3],['neblina','neblina',1.5],['neve','neve',1.2],['tempestade','temporal',1]],
   cyber:[['smog','smog denso',4],['chuva','chuva ácida',3],['neblina','neblina de neon',2],['tempestade','tempestade elétrica',1],['limpo','céu limpo',1]],
   fantasia:[['limpo','céu limpo',4],['nublado','nublado',3],['chuva','chuva',3],['neblina','neblina',2],['vento','vento forte',1.5],['tempestade','tempestade',1],['neve','neve',1]],
@@ -973,7 +975,7 @@ const listaClima=id=>CLIMAS[id]||CLIMAS.livre;
 const sorteioClima=id=>{const L=listaClima(id),tot=L.reduce((a,x)=>a+x[2],0);let r=Math.random()*tot;for(const x of L){r-=x[2];if(r<=0)return x[0]}return L[0][0]};
 const climaNome=c=>(listaClima(c.temaId).find(x=>x[0]===c.clima)||[0,c.clima])[1];
 /* o mestre narrou o tempo: o app acompanha. O sorteio do app continua valendo; isto só ajusta quando a narração diz que o tempo mudou. */
-const CLIMA_TXT=[['poeira',/\b(tempestade de poeira|nuvem de poeira)\b/],['tempestade',/\b(tempestade|trovoad\w*|trovao|trovoes|relampag\w*)\b/],['chuva',/\b(chuva|chuvos\w*|chove\w*|chovia|chuvisc\w*|garoa|aguaceiro)\b/],['neve',/\b(neve|nevasca|nevar|nevando|neva)\b/],['neblina',/\b(neblina|nevoeiro|nevoa)\b/],['smog',/\bsmog\b/]];
+const CLIMA_TXT=[['poeira',/\b(tempestade de poeira|nuvem de poeira)\b/],['tempestade',/\b(comeca (um|uma) (temporal|tempestade)|(tempestade|temporal) (comeca|chega|desaba|cai|se aproxima)|trovao (estronda|ronca|rola)|um relampago (corta|rasga|ilumina))\b/],['chuva',/\b(comeca a chover|comecou a chover|passa a chover|volta a chover|cai (uma )?(chuva|garoa|aguaceiro|chuvarada|temporal)|desaba (uma )?(chuva|chuvarada|aguaceiro|temporal)|a chuva (comeca|cai|desaba|engrossa|aperta|volta)|pingos? de chuva|esta chovendo|chove (forte|fino|a cantaros))\b/],['neve',/\b(neve|nevasca|nevar|nevando|neva)\b/],['neblina',/\b(neblina|nevoeiro|nevoa)\b/],['smog',/\bsmog\b/]];
 const CLIMA_NEG=/\b(nao|nem|sem|nunca|nenhum\w*|lembr\w*|recorda\w*|memoria|ontem|talvez|ameac\w*|previs\w*|podia|poderia)\b/;
 const CLIMA_FIM=/\b(a chuva (para|cessa|passa|diminui|amaina)|parou de chover|deixou de chover|a tempestade (passa|acaba|termina)|estiou)\b/;
 function climaDaNarracao(c,texto){
@@ -983,7 +985,8 @@ function climaDaNarracao(c,texto){
   if(novo==='chuva'&&(c.clima==='chuva'||c.clima==='tempestade'))novo=null;
   if(!novo&&(c.clima==='chuva'||c.clima==='tempestade')&&tem(CLIMA_FIM))novo=['nublado','limpo'].find(x=>L.includes(x))||null;
   if(!novo||novo===c.clima)return;
-  c.clima=novo;if(FRASE[novo])c.hist.push({r:'s',t:FRASE[novo]});
+  if(c.climaDesde!==undefined&&c.tempo-c.climaDesde<90)return;
+  setClima(c,novo);if(FRASE[novo])c.hist.push({r:'s',t:FRASE[novo]});
 }
 const PRECO={quick:{in:.10,out:.50,cr:.10,cw:1.25},default:{in:2,out:10,cr:.05,cw:1.25}};/* US$ por milhão; cr e cw multiplicam o preço de entrada */
 function registraUso(c,u,quick){
@@ -1053,10 +1056,23 @@ function minutosDe(c,fala){
   if(RE_PERCEP.test(t))return 10;
   return npcsFalados(c,t).length?3:5;
 }
+/* clima: transições plausíveis, duração mínima e prazo para a chuva acabar (sem depender de sorteio raro) */
+const PROX={limpo:['nublado','neblina','vento'],nublado:['limpo','chuva','neblina','vento','smog'],chuva:['nublado','tempestade','limpo'],tempestade:['chuva','nublado'],neblina:['limpo','nublado'],neve:['nublado','limpo'],vento:['limpo','nublado'],poeira:['limpo','vento','nublado'],smog:['chuva','neblina','limpo','nublado']};
+function setClima(c,novo){c.clima=novo;c.climaDesde=c.tempo;c.climaFim=novo==='chuva'?c.tempo+60+Math.floor(Math.random()*120):novo==='tempestade'?c.tempo+40+Math.floor(Math.random()*80):undefined}
+function climaTick(c){
+  if(c.clima!=='chuva'&&c.clima!=='tempestade')return null;
+  if(c.climaFim===undefined){c.climaDesde??=c.tempo;c.climaFim=c.tempo+(c.clima==='chuva'?60:40)+Math.floor(Math.random()*90);return null}
+  if(c.tempo<c.climaFim)return null;
+  const L=listaClima(c.temaId).map(x=>x[0]);
+  const novo=c.clima==='tempestade'&&L.includes('chuva')?'chuva':L.includes('nublado')?'nublado':L.includes('limpo')?'limpo':null;
+  if(!novo)return null;const era=c.clima;setClima(c,novo);return era==='tempestade'?'A tempestade perde força.':'A chuva passa.';
+}
 function mudaClima(c){
   if(Math.random()>.14)return null;
-  const L=listaClima(c.temaId).filter(x=>x[0]!==c.clima),tot=L.reduce((a,x)=>a+x[2],0);let r=Math.random()*tot;
-  for(const x of L){r-=x[2];if(r<=0){c.clima=x[0];return FRASE[x[0]]||null}}
+  if(c.climaDesde!==undefined&&c.tempo-c.climaDesde<(c.clima==='chuva'||c.clima==='tempestade'?90:180))return null;
+  const todos=listaClima(c.temaId).filter(x=>x[0]!==c.clima),perm=PROX[c.clima]||[];
+  const L=todos.filter(x=>perm.includes(x[0])).length?todos.filter(x=>perm.includes(x[0])):todos,tot=L.reduce((a,x)=>a+x[2],0);let r=Math.random()*tot;
+  for(const x of L){r-=x[2];if(r<=0){setClima(c,x[0]);return FRASE[x[0]]||null}}
   return null;
 }
 const horaDe=m=>((m%1440)+1440)%1440;
@@ -1065,12 +1081,13 @@ const noiteNivel=m=>{const h=horaDe(m)/60;if(h>=20||h<5)return 1;if(h>=18)return
 const pad2=n=>String(n).padStart(2,'0');
 const hhmm=m=>{const x=horaDe(m);return pad2(Math.floor(x/60))+':'+pad2(x%60)};
 const tempoTxt=c=>`Dia ${Math.floor(c.tempo/1440)+1} · ${hhmm(c.tempo)} · ${climaNome(c)}`;
-const tempoMestre=c=>`Dia ${Math.floor(c.tempo/1440)+1}, ${hhmm(c.tempo)} (${faseDe(c.tempo)}); clima: ${climaNome(c)}.`;
+const tempoMestre=c=>`Dia ${Math.floor(c.tempo/1440)+1}, ${hhmm(c.tempo)} (${faseDe(c.tempo)}); clima: ${climaNome(c)}.${c.clima==='chuva'||c.clima==='tempestade'?' Está chovendo: cite a chuva só quando mudar algo na cena, sem repetir em toda resposta.':' Não há chuva agora: não cite chuva, garoa, chão molhado nem poças.'}`;
 function passaTempo(c,min){
   const a=c.tempo,b=a+min,av=[],cruza=h=>Math.floor((b-h*60)/1440)>Math.floor((a-h*60)/1440);
   c.tempo=b;av.push(...necessidades(c,min));
   if(cruza(5.5))av.push('Amanhece.');
   if(cruza(19.5))av.push('Anoitece.');
+  {const f=climaTick(c);if(f)av.push(f)}
   return av;
 }
 
